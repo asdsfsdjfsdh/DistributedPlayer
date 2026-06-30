@@ -3,9 +3,21 @@ import { AuthService } from '../service/AuthService'
 import { promptAction } from '@kit.ArkUI'
 
 /**
- * 网易云风格全局颜色常量
+ * 网易云风格页面颜色接口
  */
-const COLORS = {
+interface ColorPalette {
+  BG_DARK: string
+  BG_INPUT: string
+  RED_PRIMARY: string
+  RED_PRESSED: string
+  TEXT_PRIMARY: string
+  TEXT_SECONDARY: string
+  TEXT_HINT: string
+  BORDER_LIGHT: string
+  WHITE: string
+}
+
+const COLORS: ColorPalette = {
   BG_DARK: '#1A1A1A',
   BG_INPUT: '#2E2E2E',
   RED_PRIMARY: '#EC4141',

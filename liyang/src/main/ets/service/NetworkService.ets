@@ -67,21 +67,34 @@ export class NetworkService {
    * 发送 GET 请求
    */
   static async get<T>(path: string): Promise<ApiResponse<T>> {
-    return NetworkService.request<T>('GET', path)
+    return NetworkService.request<T>(http.RequestMethod.GET, path)
   }
 
   /**
    * 发送 POST 请求
    */
   static async post<T>(path: string, body?: Record<string, Object>): Promise<ApiResponse<T>> {
-    return NetworkService.request<T>('POST', path, body)
+    return NetworkService.request<T>(http.RequestMethod.POST, path, body)
   }
 
   /**
    * 发送 PUT 请求
    */
   static async put<T>(path: string, body?: Record<string, Object>): Promise<ApiResponse<T>> {
-    return NetworkService.request<T>('PUT', path, body)
+    return NetworkService.request<T>(http.RequestMethod.PUT, path, body)
+  }
+
+  /**
+   * 构建请求头
+   */
+  private static buildHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json'
+    }
+    if (NetworkService.token.length > 0) {
+      headers['Authorization'] = `Bearer ${NetworkService.token}`
+    }
+    return headers
   }
 
   /**
@@ -98,18 +111,11 @@ export class NetworkService {
 
       const options: http.HttpRequestOptions = {
         method: method,
-        header: {
-          'Content-Type': 'application/json'
-        },
+        header: NetworkService.buildHeaders(),
         extraData: body ? JSON.stringify(body) : undefined,
         expectDataType: http.HttpDataType.STRING,
         connectTimeout: 10000,
         readTimeout: 10000
-      }
-
-      // 注入 JWT Token
-      if (NetworkService.token.length > 0) {
-        options.header!['Authorization'] = `Bearer ${NetworkService.token}`
       }
 
       httpRequest.request(url, options, (err: BusinessError, data: http.HttpResponse) => {
