@@ -20,13 +20,9 @@ spring:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
   global-config:
     db-config:
       id-type: auto
-      logic-delete-field: deleted
-      logic-delete-value: 1
-      logic-not-delete-value: 0
 
 # JWT
 jwt:
@@ -44,3 +40,11 @@ springdoc:
     path: /swagger-ui.html
   api-docs:
     path: /v3/api-docs
+
+# 日志配置 - 仅输出业务日志，抑制框架噪音
+logging:
+  level:
+    root: WARN
+    com.distributedplayer: INFO
+    org.springframework.boot: INFO
+    org.flywaydb: INFO
