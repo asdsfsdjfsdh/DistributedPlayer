@@ -169,10 +169,125 @@ liyang/src/main/ets/
 - [ ] 数据模型定义（Song, Playlist, Lyric）
 - [x] UserProfile 数据模型（API模型，fromResponse/toRequestBody）
 - [x] 数据库初始化（DatabaseHelper — song本地表 + cloudSwitch + setDistributedTables）
-- [ ] 认证服务（AuthService — 华为静默登录 + 邮箱注册/登录 + 游客模式）
+- [x] 桌面图标：`$media:layered_image`（应用启动图标）
+- [x] 启动页背景：`startWindowBackground` 配色 `$color:start_window_background`
+- [x] 权限：`ohos.permission.DISTRIBUTED_DATASYNC`（分布式数据同步）
+- [x] 备份恢复：LiyangBackupAbility（backup extension，无 UI）
+- [x] 认证服务（AuthService — 邮箱登录 + 邮箱注册 + 华为授权 → 调用后端 API）
+- [x] 网络服务（NetworkService — HTTP 基础请求封装，JWT Token 注入）
+- [x] LoginPage / RegisterPage — 网易云音乐风格登录/注册页
+- [ ] LoginDialog 组件（华为账号授权弹窗）
 - [ ] 页面导航框架（Navigation + NavPathStack + 所有页面占位骨架）
-- [ ] LoginPage / RegisterPage / LoginDialog 组件
 - [ ] 修改 module.json5（权限/路由/服务卡片配置）
+
+---
+
+## UI 设计规范
+
+### 设计风格
+昵称**仿网易云音乐**，核心视觉特征：
+- 深色全屏背景 `#1A1A1A`
+- 主色调 网易云红 `#EC4141`
+- 圆角输入框 + 大圆角按钮
+- 简洁、留白、无边框感
+
+### 全局颜色常量
+
+| 常量名 | 色值 | 用途 |
+|---|---|---|
+| `BG_DARK` | `#1A1A1A` | 页面深色背景 |
+| `BG_INPUT` | `#2E2E2E` | 输入框填充色 |
+| `RED_PRIMARY` | `#EC4141` | 主按钮、强调色 |
+| `TEXT_PRIMARY` | `#FFFFFF` | 标题/正文白色 |
+| `TEXT_SECONDARY` | `#B3B3B3` | 副标题/辅助文字 |
+| `TEXT_HINT` | `#999999` | 输入框占位符 |
+| `BORDER_LIGHT` | `#333333` | 分割线/描边 |
+
+### LoginPage — 邮箱登录页设计稿
+
+```
+┌──────────────────────────────────┐
+│                                  │  ← 深色全屏背景 #1A1A1A
+│          🎵 (emoji图标)          │
+│         鸿蒙悦音                  │  ← 白色 28fp Bold
+│       你的私人音乐管家            │  ← #B3B3B3 14fp
+│                                  │
+│   ┌──────────────────────────┐   │
+│   │ 📧  请输入邮箱             │   │  ← 圆角12vp 背景#2E2E2E 高48vp
+│   └──────────────────────────┘   │
+│   ┌──────────────────────────┐   │
+│   │ 🔒  请输入密码        👁   │   │  ← 右侧眼睛图标切换明文/密文
+│   └──────────────────────────┘   │
+│                                  │
+│   ┌──────────────────────────┐   │
+│   │        登   录             │   │  ← 红色#EC4141 圆角24vp 高48vp
+│   └──────────────────────────┘   │
+│                                  │
+│       ─── 其他登录方式 ───        │  ← #999999 12fp + 两边横线
+│                                  │
+│   ┌──────────────────────────┐   │
+│   │      华为账号登录          │   │  ← 白字红边描边按钮
+│   └──────────────────────────┘   │
+│                                  │
+│      没有账号？立即注册 >        │  ← 底部居中 #999999 点击跳转
+│                                  │
+└──────────────────────────────────┘
+```
+
+**交互逻辑：**
+- 邮箱格式校验 → 后端 POST `/api/auth/login`
+- 登录成功 → 保存 token + userId → `router.back()`
+- 登录失败 → Toast 提示错误信息
+- 密码可见切换 → `@State showPassword` + `InputType.Password / Normal`
+
+### RegisterPage — 邮箱注册页设计稿
+
+```
+┌──────────────────────────────────┐
+│  ← 返回                 注册     │  ← 顶部导航栏 背景#1A1A1A
+│                                  │
+│   ┌──────────────────────────┐   │
+│   │ 👤  请输入昵称             │   │
+│   └──────────────────────────┘   │
+│   ┌──────────────────────────┐   │
+│   │ 📧  请输入邮箱             │   │
+│   └──────────────────────────┘   │
+│   ┌──────────────────────────┐   │
+│   │ 🔒  请输入密码（6-32位）   │   │
+│   └──────────────────────────┘   │
+│                                  │
+│   ┌──────────────────────────┐   │
+│   │        注   册             │   │  ← 红色#EC4141 圆角24vp
+│   └──────────────────────────┘   │
+│                                  │
+│      已有账号？立即登录 >        │  ← 底部 #999999
+│                                  │
+└──────────────────────────────────┘
+```
+
+**交互逻辑：**
+- 前端校验：昵称非空、邮箱格式、密码≥6位
+- 调用后端 POST `/api/auth/register`
+- 注册成功 → 自动登录（后端直接返回 token） → `router.back()`
+- 失败 → Toast 显示错误（如邮箱已注册）
+
+### 路由导航设计
+
+```
+pages/main_pages.json: ["pages/Index", "pages/LoginPage", "pages/RegisterPage"]
+
+启动 → Index.ets
+         ├── 未登录状态 → 点击「去登录」Text → router.pushUrl → LoginPage
+         │                                                     │
+         │                                   ┌─ 邮箱登录 → 后端验证 → 存token → back
+         │                                   ├─ 华为登录 → 后端华为授权 → 存token → back
+         │                                   └─ 去注册 → router.pushUrl → RegisterPage
+         │                                                                │
+         │                                              ┌─ 注册成功 → 后端返token → back
+         │                                              └─ 已有账号 → router.back → LoginPage
+         │
+         └── 已登录状态 → 显示主页
+```
 
 ### 第二阶段：核心功能 P0（MVP）
 - [ ] 本地音乐扫描服务（FileScanService）
