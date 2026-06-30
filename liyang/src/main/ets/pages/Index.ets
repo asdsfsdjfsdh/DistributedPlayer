@@ -1,4 +1,3 @@
-import { router } from '@kit.ArkUI'
 import { AuthService } from '../service/AuthService'
 import { promptAction } from '@kit.ArkUI'
 
@@ -53,7 +52,7 @@ struct Index {
   // 注册表单透明度
   @State registerFormOpacity: number = 0
   // 是否正在动画中
-  @State isAnimating: boolean = false
+
   // 是否正在检查登录态
   @State isCheckingLogin: boolean = true
 
@@ -124,6 +123,9 @@ struct Index {
   @Builder
   buildBrandArea() {
     Column() {
+      Blank()
+      Blank()
+
       Text('🎵')
         .fontSize(this.pageState === PageState.WELCOME ? 72 : 48)
         .margin({ bottom: this.pageState === PageState.WELCOME ? 20 : 12 })
@@ -197,9 +199,7 @@ struct Index {
         .opacity(this.welcomeControlsOpacity)
         .animation({ duration: 250, curve: Curve.EaseIn })
         .onClick(() => {
-          if (!this.isAnimating) {
-            this.transitionToLogin()
-          }
+          this.transitionToLogin()
         })
 
       Blank(20)
@@ -210,9 +210,7 @@ struct Index {
         .opacity(this.welcomeControlsOpacity)
         .animation({ duration: 250, curve: Curve.EaseIn })
         .onClick(() => {
-          if (!this.isAnimating) {
-            this.transitionToRegister()
-          }
+          this.transitionToRegister()
         })
     }
     .width('100%')
@@ -321,9 +319,7 @@ struct Index {
           .fontSize(13)
           .fontColor(COLORS.TEXT_HINT)
           .onClick(() => {
-            if (!this.isAnimating) {
-              this.transitionToWelcome()
-            }
+            this.transitionToWelcome()
           })
 
         Blank(28)
@@ -332,9 +328,7 @@ struct Index {
           .fontSize(13)
           .fontColor(COLORS.RED_PRIMARY)
           .onClick(() => {
-            if (!this.isAnimating) {
-              this.transitionToRegister()
-            }
+            this.transitionToRegister()
           })
       }
       .opacity(this.loginFormOpacity)
@@ -463,9 +457,7 @@ struct Index {
           .fontSize(13)
           .fontColor(COLORS.TEXT_HINT)
           .onClick(() => {
-            if (!this.isAnimating) {
-              this.transitionToWelcome()
-            }
+            this.transitionToWelcome()
           })
 
         Blank(28)
@@ -474,9 +466,7 @@ struct Index {
           .fontSize(13)
           .fontColor(COLORS.RED_PRIMARY)
           .onClick(() => {
-            if (!this.isAnimating) {
-              this.transitionToLogin()
-            }
+            this.transitionToLogin()
           })
       }
       .opacity(this.registerFormOpacity)
@@ -543,76 +533,49 @@ struct Index {
    * WELCOME → LOGIN
    */
   private transitionToLogin(): void {
-    this.isAnimating = true
-    this.welcomeControlsOpacity = 0
-    this.brandHeight = '30%'
-
-    setTimeout(() => {
+    animateTo({ duration: 400, curve: Curve.EaseOut }, () => {
+      this.welcomeControlsOpacity = 0
+      this.brandHeight = '30%'
       this.pageState = PageState.LOGIN
-      animateTo({ duration: 400, curve: Curve.EaseOut }, () => {
-        this.loginFormOpacity = 1
-      })
-      this.isAnimating = false
-    }, 380)
+      this.loginFormOpacity = 1
+    })
   }
 
   /**
    * WELCOME → REGISTER 或 LOGIN → REGISTER
    */
   private transitionToRegister(): void {
-    if (this.pageState === PageState.LOGIN) {
-      this.isAnimating = true
-      animateTo({ duration: 250, curve: Curve.EaseIn }, () => {
-        this.loginFormOpacity = 0
-      })
-      setTimeout(() => {
-        this.pageState = PageState.REGISTER
-        animateTo({ duration: 350, curve: Curve.EaseOut }, () => {
-          this.registerFormOpacity = 1
-        })
-        this.isAnimating = false
-      }, 280)
-      return
-    }
-
     if (this.pageState === PageState.REGISTER) {
       return
     }
 
-    // WELCOME → REGISTER
-    this.isAnimating = true
-    this.welcomeControlsOpacity = 0
-    this.brandHeight = '30%'
-
-    setTimeout(() => {
+    animateTo({ duration: 400, curve: Curve.EaseOut }, () => {
+      if (this.pageState === PageState.WELCOME) {
+        this.welcomeControlsOpacity = 0
+        this.brandHeight = '30%'
+      }
+      if (this.pageState === PageState.LOGIN) {
+        this.loginFormOpacity = 0
+      }
       this.pageState = PageState.REGISTER
-      animateTo({ duration: 400, curve: Curve.EaseOut }, () => {
-        this.registerFormOpacity = 1
-      })
-      this.isAnimating = false
-    }, 380)
+      this.registerFormOpacity = 1
+    })
   }
 
   /**
    * LOGIN/REGISTER → WELCOME
    */
   private transitionToWelcome(): void {
-    this.isAnimating = true
-
-    animateTo({ duration: 200, curve: Curve.EaseIn }, () => {
+    animateTo({ duration: 400, curve: Curve.EaseOut }, () => {
       if (this.pageState === PageState.LOGIN) {
         this.loginFormOpacity = 0
       } else {
         this.registerFormOpacity = 0
       }
-    })
-
-    setTimeout(() => {
       this.pageState = PageState.WELCOME
       this.brandHeight = '42%'
       this.welcomeControlsOpacity = 1
-      this.isAnimating = false
-    }, 250)
+    })
   }
 
   // ==================== 业务逻辑 ====================
@@ -648,7 +611,7 @@ struct Index {
       this.pageState = PageState.HOME
       promptAction.showToast({ message: '登录成功' })
     } catch (err) {
-      promptAction.showToast({ message: (err as Error).message || '登录失败' })
+      promptAction.showToast({ message: '登录失败，请检查网络' })
     } finally {
       this.loginLoading = false
     }
@@ -685,7 +648,7 @@ struct Index {
       this.pageState = PageState.HOME
       promptAction.showToast({ message: '注册成功' })
     } catch (err) {
-      promptAction.showToast({ message: (err as Error).message || '注册失败' })
+      promptAction.showToast({ message: '注册失败，请检查网络' })
     } finally {
       this.regLoading = false
     }
