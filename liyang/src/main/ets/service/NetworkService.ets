@@ -1,12 +1,12 @@
 import { http } from '@kit.NetworkKit'
-import { BusinessError } from '@kit.BasicServicesKit'
+import { BusinessError, SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit'
 
 /**
  * 后端 API 基础地址
- * - 模拟器/真机使用 10.0.2.2 访问宿主机 localhost
- * - 预览器可直接用 localhost
+ * - 模拟器: http://10.0.2.2:8080
+ * - 预览器/真机: 替换为电脑局域网 IP
  */
-const BASE_URL = 'http://10.0.2.2:8080'
+const BASE_URL = 'http://192.168.100.100:8080'
 
 /**
  * HTTP 通用响应结构（对应后端 Result<T>）
@@ -45,6 +45,7 @@ export interface UserProfileData {
  * - 自动注入 JWT Token（Authorization: Bearer <token>）
  * - 统一解析后端 Result<T> 响应格式
  */
+@SuppressWarnings({ rules: [SuppressWarningsType.PERMISSION] })
 export class NetworkService {
   private static token: string = ''
 
