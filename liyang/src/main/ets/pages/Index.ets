@@ -657,6 +657,10 @@ struct Index {
   private async handleLogout(): Promise<void> {
     await AuthService.logout()
     this.pageState = PageState.WELCOME
+    this.brandHeight = '42%'
+    this.welcomeControlsOpacity = 1
+    this.loginFormOpacity = 0
+    this.registerFormOpacity = 0
     this.nickname = ''
     this.loginEmail = ''
     this.loginPassword = ''
