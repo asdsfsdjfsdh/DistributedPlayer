@@ -297,19 +297,25 @@ backend/
 ## 实现阶段
 
 ### 第一阶段：基础骨架
-- [ ] Maven 项目初始化（pom.xml + 目录结构）
-- [ ] application.yml 配置（MySQL / 端口 / JWT密钥 / CORS）
-- [ ] 数据库建表脚本（V1__init.sql / init.sql）
-- [ ] 实体类定义（entity 包）
-- [ ] MyBatis-Plus Mapper 接口
-- [ ] Spring Security + JWT 基础配置
-- [ ] 统一响应封装（Result / GlobalExceptionHandler）
+- [x] Maven 项目初始化（pom.xml + 目录结构）
+  - 依赖：Spring Boot 3.x / MyBatis-Plus / Spring Security / jjwt / MySQL / Flyway / Knife4j / Lombok
+- [x] application.yml 配置（MySQL / 端口 8080 / JWT 密钥 / CORS）
+- [x] 数据库建表脚本（V1__init.sql — Flyway 迁移，沿用 sql/init.sql 表结构）
+- [x] 实体类定义：User.java / Admin.java（@TableName 映射，Lombok @Data）
+- [x] MyBatis-Plus Mapper 接口（UserMapper / AdminMapper，继承 BaseMapper）
+- [x] Spring Security + JWT 基础配置（SecurityConfig / CorsConfig）
+- [x] 统一响应封装（Result / ResultCode / GlobalExceptionHandler）
 
 ### 第二阶段：认证与用户
-- [ ] AuthController（注册 / 邮箱登录 / 华为授权）
-- [ ] UserService（用户注册、密码验证、JWT签发）
-- [ ] JwtTokenProvider + JwtAuthenticationFilter
-- [ ] UserController（获取/更新资料）
+- [x] AuthController（`/api/auth/register` / `/api/auth/login` / `/api/auth/huawei`）
+  - register：email + password + nickname → BCrypt 加密 → 插入 t_user → 返回 JWT
+  - login：email + password → 验证 → 返回 JWT + 用户信息
+  - huawei：openid → 查已有用户，不存在则自动注册（auth_type=0） → 返回 JWT
+- [x] UserService（用户注册、密码验证、JWT 签发、获取/更新当前用户）
+- [x] JwtTokenProvider + JwtAuthenticationFilter
+  - Token 有效期：24小时，存储在 `Authorization: Bearer <token>` Header
+  - Payload 包含：userId、email
+- [x] UserController（`/api/user/profile` GET/PUT，需 JWT 认证）
 
 ### 第三阶段：核心业务 API
 - [ ] SongController（歌曲CRUD、搜索、歌词）
