@@ -33,10 +33,10 @@ const COLORS: ColorPalette = {
  * 页面状态枚举
  */
 enum PageState {
-  WELCOME = 0,   // 初始欢迎页
-  LOGIN = 1,     // 登录表单
-  REGISTER = 2,  // 注册表单
-  HOME = 3       // 已登录主页
+  WELCOME = 0,
+  LOGIN = 1,
+  REGISTER = 2,
+  HOME = 3
 }
 
 @Entry
@@ -44,9 +44,9 @@ enum PageState {
 struct Index {
   // 页面状态
   @State pageState: PageState = PageState.WELCOME
-  // 品牌区上移偏移量
-  @State brandTranslateY: number = 0
-  // 品牌区透明度（欢迎页按钮用）
+  // 品牌区高度百分比（welcome=42% 偏上，login=30% 顶部1/3）
+  @State brandHeight: string = '42%'
+  // 欢迎控件透明度
   @State welcomeControlsOpacity: number = 1
   // 登录表单透明度
   @State loginFormOpacity: number = 0
@@ -54,7 +54,7 @@ struct Index {
   @State registerFormOpacity: number = 0
   // 是否正在动画中
   @State isAnimating: boolean = false
-  // 是否正在加载（检查登录态）
+  // 是否正在检查登录态
   @State isCheckingLogin: boolean = true
 
   // 表单字段
@@ -79,7 +79,6 @@ struct Index {
   build() {
     Column() {
       if (this.isCheckingLogin) {
-        // 加载中
         Column() {
           LoadingProgress()
             .color(COLORS.RED_PRIMARY)
@@ -102,95 +101,99 @@ struct Index {
   }
 
   /**
-   * 认证页（WELCOME / LOGIN / REGISTER 共用的壳）
+   * 认证页（WELCOME / LOGIN / REGISTER 三个状态）
+   * 布局结构：
+   *   ├── 品牌区（固定高度，动画变化：42%→30%）
+   *   └── 内容区（layoutWeight 撑满剩余空间）
    */
   @Builder
   buildAuthPage() {
-    Stack() {
-      Column() {
-        // 顶部品牌区（带动画偏移）
-        this.buildBrandArea()
-
-        // 表单区域
-        Column() {
-          // 欢迎页按钮区
-          if (this.pageState === PageState.WELCOME) {
-            this.buildWelcomeButtons()
-          }
-
-          // 登录表单
-          if (this.pageState === PageState.LOGIN) {
-            this.buildLoginForm()
-          }
-
-          // 注册表单
-          if (this.pageState === PageState.REGISTER) {
-            this.buildRegisterForm()
-          }
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .justifyContent(FlexAlign.Start)
-        .alignItems(HorizontalAlign.Center)
-
-        // 底部链接
-        if (this.pageState === PageState.WELCOME) {
-          this.buildWelcomeFooter()
-        }
-      }
-      .width('100%')
-      .height('100%')
+    Column() {
+      this.buildBrandArea()
+      this.buildContentArea()
     }
+    .width('100%')
+    .height('100%')
   }
 
   /**
-   * 品牌区：图标 + 标题 + 副标题（动画上移）
+   * 品牌区：图标 + 标题 + 副标题
+   * 欢迎态：高度 42%（内容在偏上位置），icon 72fp / title 38fp
+   * 表单态：高度 30%（顶部三分之一），icon 48fp / title 24fp
    */
   @Builder
   buildBrandArea() {
     Column() {
       Text('🎵')
-        .fontSize(this.pageState === PageState.WELCOME ? 56 : 40)
-        .animation({ duration: 350, curve: Curve.EaseOut })
+        .fontSize(this.pageState === PageState.WELCOME ? 72 : 48)
+        .margin({ bottom: this.pageState === PageState.WELCOME ? 20 : 12 })
+        .animation({ duration: 380, curve: Curve.EaseOut })
 
       Text('鸿蒙悦音')
-        .fontSize(this.pageState === PageState.WELCOME ? 32 : 24)
+        .fontSize(this.pageState === PageState.WELCOME ? 38 : 24)
         .fontWeight(FontWeight.Bold)
         .fontColor(COLORS.TEXT_PRIMARY)
-        .animation({ duration: 350, curve: Curve.EaseOut })
+        .margin({ bottom: this.pageState === PageState.WELCOME ? 10 : 4 })
+        .animation({ duration: 380, curve: Curve.EaseOut })
 
       if (this.pageState === PageState.WELCOME) {
         Text('发现音乐，随时随地')
-          .fontSize(15)
+          .fontSize(16)
           .fontColor(COLORS.TEXT_SECONDARY)
-          .transition(
-            TransitionEffect.OPACITY
-              .animation({ duration: 200 })
-          )
+          .transition(TransitionEffect.OPACITY.animation({ duration: 200 }))
       }
     }
     .width('100%')
-    .height(this.pageState === PageState.WELCOME ? '45%' : '28%')
+    .height(this.brandHeight)
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
-    .translate({ y: this.brandTranslateY })
-    .animation({ duration: 380, curve: Curve.EaseOut })
+    .animation({ duration: 400, curve: Curve.EaseOut })
   }
 
   /**
-   * 欢迎页按钮区（消失动画）
+   * 内容区（品牌区下方剩余空间）
+   * 欢迎态：SpaceBetween（按钮居中偏上 + 版本号底部）
+   * 表单态：Center（表单居中）
    */
   @Builder
-  buildWelcomeButtons() {
+  buildContentArea() {
+    Column() {
+      if (this.pageState === PageState.WELCOME) {
+        this.buildWelcomeContent()
+      } else if (this.pageState === PageState.LOGIN) {
+        this.buildLoginForm()
+      } else if (this.pageState === PageState.REGISTER) {
+        this.buildRegisterForm()
+      }
+    }
+    .width('100%')
+    .layoutWeight(1)
+    .justifyContent(
+      this.pageState === PageState.WELCOME ? FlexAlign.SpaceBetween : FlexAlign.Center
+    )
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  /**
+   * 欢迎内容区：登录按钮 + 注册链接（中间位置）+ 版本号（底部）
+   */
+  @Builder
+  buildWelcomeContent() {
+    Column() {
+      // 占位，把按钮推到中间偏上位置
+      Blank()
+    }
+    .height('30%')
+
     Column() {
       Button('登  录')
         .width('70%')
-        .height(48)
-        .fontSize(16)
+        .height(52)
+        .fontSize(17)
         .fontWeight(FontWeight.Medium)
         .fontColor(COLORS.WHITE)
         .backgroundColor(COLORS.RED_PRIMARY)
-        .borderRadius(24)
+        .borderRadius(26)
         .opacity(this.welcomeControlsOpacity)
         .animation({ duration: 250, curve: Curve.EaseIn })
         .onClick(() => {
@@ -199,10 +202,10 @@ struct Index {
           }
         })
 
-      Blank(16)
+      Blank(20)
 
       Text('立即注册')
-        .fontSize(14)
+        .fontSize(15)
         .fontColor(COLORS.RED_PRIMARY)
         .opacity(this.welcomeControlsOpacity)
         .animation({ duration: 250, curve: Curve.EaseIn })
@@ -212,22 +215,23 @@ struct Index {
           }
         })
     }
+    .width('100%')
+    .alignItems(HorizontalAlign.Center)
+
+    Column() {
+      // 占位撑开上下间距
+      Blank()
+
+      Text('版本 1.0.0')
+        .fontSize(11)
+        .fontColor(COLORS.TEXT_HINT)
+        .margin({ bottom: 40 })
+        .opacity(this.welcomeControlsOpacity)
+    }
   }
 
   /**
-   * 欢迎页底部版本信息
-   */
-  @Builder
-  buildWelcomeFooter() {
-    Text('版本 1.0.0')
-      .fontSize(11)
-      .fontColor(COLORS.TEXT_HINT)
-      .margin({ bottom: 40 })
-      .opacity(this.welcomeControlsOpacity)
-  }
-
-  /**
-   * 登录表单（渐显 + 上移）
+   * 登录表单（居中）
    */
   @Builder
   buildLoginForm() {
@@ -236,19 +240,19 @@ struct Index {
       Row() {
         TextInput({ placeholder: '请输入邮箱', text: this.loginEmail })
           .placeholderColor(COLORS.TEXT_HINT)
-          .placeholderFont({ size: 14 })
+          .placeholderFont({ size: 15 })
           .fontColor(COLORS.TEXT_PRIMARY)
-          .fontSize(14)
+          .fontSize(15)
           .backgroundColor(Color.Transparent)
           .type(InputType.Email)
           .layoutWeight(1)
-          .height(48)
+          .height(50)
           .onChange((value: string) => {
             this.loginEmail = value
           })
       }
       .width('100%')
-      .height(48)
+      .height(50)
       .backgroundColor(COLORS.BG_INPUT)
       .borderRadius(12)
       .padding({ left: 16, right: 16 })
@@ -262,28 +266,28 @@ struct Index {
       Row() {
         TextInput({ placeholder: '请输入密码', text: this.loginPassword })
           .placeholderColor(COLORS.TEXT_HINT)
-          .placeholderFont({ size: 14 })
+          .placeholderFont({ size: 15 })
           .fontColor(COLORS.TEXT_PRIMARY)
-          .fontSize(14)
+          .fontSize(15)
           .backgroundColor(Color.Transparent)
           .type(this.loginShowPassword ? InputType.Normal : InputType.Password)
           .layoutWeight(1)
-          .height(48)
+          .height(50)
           .onChange((value: string) => {
             this.loginPassword = value
           })
 
         Text(this.loginShowPassword ? '🙈' : '👁')
           .fontSize(18)
-          .width(36)
-          .height(36)
+          .width(40)
+          .height(40)
           .textAlign(TextAlign.Center)
           .onClick(() => {
             this.loginShowPassword = !this.loginShowPassword
           })
       }
       .width('100%')
-      .height(48)
+      .height(50)
       .backgroundColor(COLORS.BG_INPUT)
       .borderRadius(12)
       .padding({ left: 16, right: 8 })
@@ -296,12 +300,12 @@ struct Index {
       // 登录按钮
       Button('登  录')
         .width('100%')
-        .height(48)
-        .fontSize(16)
+        .height(50)
+        .fontSize(17)
         .fontWeight(FontWeight.Medium)
         .fontColor(COLORS.WHITE)
         .backgroundColor(this.loginLoading ? COLORS.RED_PRESSED : COLORS.RED_PRIMARY)
-        .borderRadius(24)
+        .borderRadius(25)
         .enabled(!this.loginLoading)
         .opacity(this.loginFormOpacity)
         .animation({ duration: 380, curve: Curve.EaseOut })
@@ -309,9 +313,9 @@ struct Index {
           this.handleLogin()
         })
 
-      Blank(24)
+      Blank(28)
 
-      // 切换注册 + 返回
+      // 底部链接
       Row() {
         Text('← 返回')
           .fontSize(13)
@@ -322,7 +326,7 @@ struct Index {
             }
           })
 
-        Blank(24)
+        Blank(28)
 
         Text('没有账号？立即注册')
           .fontSize(13)
@@ -334,15 +338,15 @@ struct Index {
           })
       }
       .opacity(this.loginFormOpacity)
-      .animation({ duration: 400, curve: Curve.EaseOut })
+      .animation({ duration: 420, curve: Curve.EaseOut })
     }
-    .width('80%')
+    .width('82%')
     .opacity(this.loginFormOpacity)
     .animation({ duration: 250, curve: Curve.EaseOut })
   }
 
   /**
-   * 注册表单（渐显 + 上移）
+   * 注册表单（居中）
    */
   @Builder
   buildRegisterForm() {
@@ -351,20 +355,20 @@ struct Index {
       Row() {
         TextInput({ placeholder: '请输入昵称', text: this.regNickname })
           .placeholderColor(COLORS.TEXT_HINT)
-          .placeholderFont({ size: 14 })
+          .placeholderFont({ size: 15 })
           .fontColor(COLORS.TEXT_PRIMARY)
-          .fontSize(14)
+          .fontSize(15)
           .backgroundColor(Color.Transparent)
           .type(InputType.Normal)
           .maxLength(50)
           .layoutWeight(1)
-          .height(48)
+          .height(50)
           .onChange((value: string) => {
             this.regNickname = value
           })
       }
       .width('100%')
-      .height(48)
+      .height(50)
       .backgroundColor(COLORS.BG_INPUT)
       .borderRadius(12)
       .padding({ left: 16, right: 16 })
@@ -378,19 +382,19 @@ struct Index {
       Row() {
         TextInput({ placeholder: '请输入邮箱', text: this.regEmail })
           .placeholderColor(COLORS.TEXT_HINT)
-          .placeholderFont({ size: 14 })
+          .placeholderFont({ size: 15 })
           .fontColor(COLORS.TEXT_PRIMARY)
-          .fontSize(14)
+          .fontSize(15)
           .backgroundColor(Color.Transparent)
           .type(InputType.Email)
           .layoutWeight(1)
-          .height(48)
+          .height(50)
           .onChange((value: string) => {
             this.regEmail = value
           })
       }
       .width('100%')
-      .height(48)
+      .height(50)
       .backgroundColor(COLORS.BG_INPUT)
       .borderRadius(12)
       .padding({ left: 16, right: 16 })
@@ -404,28 +408,28 @@ struct Index {
       Row() {
         TextInput({ placeholder: '请输入密码（6-32位）', text: this.regPassword })
           .placeholderColor(COLORS.TEXT_HINT)
-          .placeholderFont({ size: 14 })
+          .placeholderFont({ size: 15 })
           .fontColor(COLORS.TEXT_PRIMARY)
-          .fontSize(14)
+          .fontSize(15)
           .backgroundColor(Color.Transparent)
           .type(this.regShowPassword ? InputType.Normal : InputType.Password)
           .layoutWeight(1)
-          .height(48)
+          .height(50)
           .onChange((value: string) => {
             this.regPassword = value
           })
 
         Text(this.regShowPassword ? '🙈' : '👁')
           .fontSize(18)
-          .width(36)
-          .height(36)
+          .width(40)
+          .height(40)
           .textAlign(TextAlign.Center)
           .onClick(() => {
             this.regShowPassword = !this.regShowPassword
           })
       }
       .width('100%')
-      .height(48)
+      .height(50)
       .backgroundColor(COLORS.BG_INPUT)
       .borderRadius(12)
       .padding({ left: 16, right: 8 })
@@ -438,12 +442,12 @@ struct Index {
       // 注册按钮
       Button('注  册')
         .width('100%')
-        .height(48)
-        .fontSize(16)
+        .height(50)
+        .fontSize(17)
         .fontWeight(FontWeight.Medium)
         .fontColor(COLORS.WHITE)
         .backgroundColor(this.regLoading ? COLORS.RED_PRESSED : COLORS.RED_PRIMARY)
-        .borderRadius(24)
+        .borderRadius(25)
         .enabled(!this.regLoading)
         .opacity(this.registerFormOpacity)
         .animation({ duration: 390, curve: Curve.EaseOut })
@@ -451,9 +455,9 @@ struct Index {
           this.handleRegister()
         })
 
-      Blank(24)
+      Blank(28)
 
-      // 切换登录 + 返回
+      // 底部链接
       Row() {
         Text('← 返回')
           .fontSize(13)
@@ -464,7 +468,7 @@ struct Index {
             }
           })
 
-        Blank(24)
+        Blank(28)
 
         Text('已有账号？立即登录')
           .fontSize(13)
@@ -478,7 +482,7 @@ struct Index {
       .opacity(this.registerFormOpacity)
       .animation({ duration: 420, curve: Curve.EaseOut })
     }
-    .width('80%')
+    .width('82%')
     .opacity(this.registerFormOpacity)
     .animation({ duration: 250, curve: Curve.EaseOut })
   }
@@ -533,18 +537,15 @@ struct Index {
     .backgroundColor(COLORS.BG_DARK)
   }
 
-  // ==================== 动画过渡方法 ====================
+  // ==================== 动画过渡 ====================
 
   /**
    * WELCOME → LOGIN
-   * 1. 欢迎按钮消失（opacity 0）
-   * 2. 品牌区上移 + 缩小
-   * 3. 登录表单渐显
    */
   private transitionToLogin(): void {
     this.isAnimating = true
     this.welcomeControlsOpacity = 0
-    this.brandTranslateY = -80
+    this.brandHeight = '30%'
 
     setTimeout(() => {
       this.pageState = PageState.LOGIN
@@ -552,16 +553,14 @@ struct Index {
         this.loginFormOpacity = 1
       })
       this.isAnimating = false
-    }, 350)
+    }, 380)
   }
 
   /**
-   * WELCOME → REGISTER
-   * 同登录动画，切到注册表单
+   * WELCOME → REGISTER 或 LOGIN → REGISTER
    */
   private transitionToRegister(): void {
     if (this.pageState === PageState.LOGIN) {
-      // 从登录切换到注册
       this.isAnimating = true
       animateTo({ duration: 250, curve: Curve.EaseIn }, () => {
         this.loginFormOpacity = 0
@@ -576,10 +575,14 @@ struct Index {
       return
     }
 
-    // 从欢迎页切换到注册
+    if (this.pageState === PageState.REGISTER) {
+      return
+    }
+
+    // WELCOME → REGISTER
     this.isAnimating = true
     this.welcomeControlsOpacity = 0
-    this.brandTranslateY = -80
+    this.brandHeight = '30%'
 
     setTimeout(() => {
       this.pageState = PageState.REGISTER
@@ -587,19 +590,17 @@ struct Index {
         this.registerFormOpacity = 1
       })
       this.isAnimating = false
-    }, 350)
+    }, 380)
   }
 
   /**
-   * LOGIN → WELCOME（返回欢迎页）
+   * LOGIN/REGISTER → WELCOME
    */
   private transitionToWelcome(): void {
     this.isAnimating = true
 
-    // 先隐藏当前表单
-    const targetOpacity = this.pageState === PageState.LOGIN ? 'loginForm' : 'registerForm'
     animateTo({ duration: 200, curve: Curve.EaseIn }, () => {
-      if (targetOpacity === 'loginForm') {
+      if (this.pageState === PageState.LOGIN) {
         this.loginFormOpacity = 0
       } else {
         this.registerFormOpacity = 0
@@ -608,7 +609,7 @@ struct Index {
 
     setTimeout(() => {
       this.pageState = PageState.WELCOME
-      this.brandTranslateY = 0
+      this.brandHeight = '42%'
       this.welcomeControlsOpacity = 1
       this.isAnimating = false
     }, 250)
@@ -616,9 +617,6 @@ struct Index {
 
   // ==================== 业务逻辑 ====================
 
-  /**
-   * 检查登录状态
-   */
   private async checkLoginStatus(): Promise<void> {
     try {
       const authData = await AuthService.restoreLogin()
@@ -627,15 +625,12 @@ struct Index {
         this.nickname = authData.nickname
       }
     } catch (err) {
-      // 恢复失败，保持欢迎页
+      // 保持欢迎页
     } finally {
       this.isCheckingLogin = false
     }
   }
 
-  /**
-   * 处理登录
-   */
   private async handleLogin(): Promise<void> {
     if (this.loginEmail.trim().length === 0) {
       promptAction.showToast({ message: '请输入邮箱' })
@@ -659,9 +654,6 @@ struct Index {
     }
   }
 
-  /**
-   * 处理注册
-   */
   private async handleRegister(): Promise<void> {
     if (this.regNickname.trim().length === 0) {
       promptAction.showToast({ message: '请输入昵称' })
@@ -699,14 +691,10 @@ struct Index {
     }
   }
 
-  /**
-   * 退出登录
-   */
   private async handleLogout(): Promise<void> {
     await AuthService.logout()
     this.pageState = PageState.WELCOME
     this.nickname = ''
-    // 重置表单
     this.loginEmail = ''
     this.loginPassword = ''
     this.regNickname = ''
