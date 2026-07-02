@@ -1,0 +1,5 @@
+{
+  "apiBaseUrl": "http://192.168.100.100:8080",
+  "connectTimeout": 10000,
+  "readTimeout": 10000
+}

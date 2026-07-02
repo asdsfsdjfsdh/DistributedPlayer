@@ -10,6 +10,7 @@
 
 ```
 liyang/src/main/ets/
+├── common/          # 公共工具（AppConfig / 常量 / 工具类）
 ├── model/           # 数据模型
 ├── database/        # 数据库层
 ├── service/         # 服务层（AuthService / NetworkService / AudioService 等）
@@ -76,6 +77,93 @@ CRITICAL: 编写代码时必须及时添加注释，注释应使用中文。
 - **纯本地表**：本地歌曲元数据 `song`（source=0）
 - **不在本地存储**：`user_profile`（用户身份由后端 JWT 鉴定，所有用户操作走后端 API）
 - 新增表时须评估是否需要加入 `CLOUD_SYNC_TABLES`
+
+## 应用配置管理
+
+CRITICAL: 所有环境相关的配置（API 地址、超时时间等）**严禁硬编码**在业务代码中，必须统一通过 `$profile:` 资源配置机制管理。
+
+### 架构
+
+配置通过三部分协作完成，类比 Spring Boot 的 `application.yml`：
+
+```
+app_config.json ($profile)  ──►  module.json5 (metadata)  ──►  AppConfig.ets (bundleManager)  ──►  业务代码
+  ↑ 纯 JSON 配置文件            ↑ 注册引用                    ↑ 同步读取 + 缓存                 ↑ 同步访问
+```
+
+### 1. 配置文件 `src/main/resources/base/profile/app_config.json`
+
+```json
+{
+  "apiBaseUrl": "http://192.168.100.100:8080",
+  "connectTimeout": 10000,
+  "readTimeout": 10000
+}
+```
+
+### 2. 在 `module.json5` 的 Ability 中注册 metadata
+
+```json5
+"abilities": [{
+  "name": "LiyangAbility",
+  "metadata": [
+    {
+      "name": "app_config",
+      "resource": "$profile:app_config"
+    }
+  ]
+}]
+```
+
+### 3. AppConfig 封装 `bundleManager.getProfileByAbilitySync()`
+
+```typescript
+import { bundleManager } from '@kit.AbilityKit'
+
+interface AppConfigData {
+  apiBaseUrl: string
+  connectTimeout: number
+  readTimeout: number
+}
+
+export class AppConfig {
+  private static _config: AppConfigData | null = null
+
+  /** 在 Ability.onCreate() 中调用初始化 */
+  static init(): void {
+    const profiles = bundleManager.getProfileByAbilitySync('liyang', 'LiyangAbility', 'app_config')
+    if (profiles.length > 0) {
+      this._config = JSON.parse(profiles[0]) as AppConfigData
+    }
+  }
+
+  static get apiBaseUrl(): string { return this._config?.apiBaseUrl ?? '' }
+  static get connectTimeout(): number { return this._config?.connectTimeout ?? 10000 }
+  static get readTimeout(): number { return this._config?.readTimeout ?? 10000 }
+}
+```
+
+### 4. 在 `Ability.onCreate()` 中初始化
+
+```typescript
+onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+  AppConfig.init()  // 最早时机初始化配置
+}
+```
+
+### 5. 业务代码同步访问
+
+```typescript
+import { AppConfig } from '../common/AppConfig'
+
+const url = `${AppConfig.apiBaseUrl}${path}`  // 同步读取
+```
+
+**关键特性**：
+- `bundleManager.getProfileByAbilitySync()` 是**同步 API**（`@since 11`），无需异步初始化
+- 配置文件是标准 JSON，放在 `resources/base/profile/` 下与 `main_pages.json` 同级
+- 使用官方 `$profile:` + `bundleManager` 机制，非自定义方案
+- 不同构建变体可替换不同的 profile 文件实现环境切换
 
 ## Linting
 

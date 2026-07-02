@@ -1,12 +1,6 @@
 import { http } from '@kit.NetworkKit'
 import { BusinessError, SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit'
-
-/**
- * 后端 API 基础地址
- * - 模拟器: http://10.0.2.2:8080
- * - 预览器/真机: 替换为电脑局域网 IP
- */
-const BASE_URL = 'http://192.168.100.100:8080'
+import { AppConfig } from '../common/AppConfig'
 
 /**
  * HTTP 通用响应结构（对应后端 Result<T>）
@@ -108,15 +102,15 @@ export class NetworkService {
   ): Promise<ApiResponse<T>> {
     return new Promise<ApiResponse<T>>((resolve, reject) => {
       const httpRequest = http.createHttp()
-      const url = `${BASE_URL}${path}`
+      const url = `${AppConfig.apiBaseUrl}${path}`
 
       const options: http.HttpRequestOptions = {
         method: method,
         header: NetworkService.buildHeaders(),
         extraData: body ? JSON.stringify(body) : undefined,
         expectDataType: http.HttpDataType.STRING,
-        connectTimeout: 10000,
-        readTimeout: 10000
+        connectTimeout: AppConfig.connectTimeout,
+        readTimeout: AppConfig.readTimeout
       }
 
       httpRequest.request(url, options, (err: BusinessError, data: http.HttpResponse) => {

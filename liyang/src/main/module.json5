@@ -31,6 +31,12 @@
         "startWindowIcon": "$media:startIcon",
         "startWindowBackground": "$color:start_window_background",
         "exported": true,
+        "metadata": [
+          {
+            "name": "app_config",
+            "resource": "$profile:app_config"
+          }
+        ],
         "skills": [
           {
             "entities": [
