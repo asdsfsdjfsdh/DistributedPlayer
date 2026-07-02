@@ -133,6 +133,9 @@ CRITICAL: 本项目采用前后端分离的数据架构：
 - 数据库名: `distributed_player`
 - 建表脚本: `backend/src/main/resources/db/migration/V1__init.sql`
 - 管理员账号: `backend/sql/init.sql` 手动执行
+- **CRITICAL**: SQL 文件开头必须包含 `SET NAMES utf8mb4`；手动执行时必须加 `--default-character-set=utf8mb4`，否则中文注释会变成乱码
+- **CRITICAL**: 新增表或修改字段注释后，必须用 `--default-character-set=utf8mb4` 连接验证中文注释正常显示
+- JDBC URL 已配置 `characterEncoding=UTF-8`，Flyway 迁移自带编码保障
 
 **鸿蒙 App 本地 DB**（RelationalStore + cloudSwitch，仅存离线缓存与本地歌曲）
 - **建库后必须调用 setDistributedTables()**: 注册业务数据表参与云同步
