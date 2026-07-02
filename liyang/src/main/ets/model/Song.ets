@@ -1,0 +1,119 @@
+/**
+ * 歌曲数据契约（只读）
+ */
+export interface SongData {
+  readonly id: string
+  readonly title: string
+  readonly artist: string
+  readonly album: string
+  readonly duration: number
+  readonly filePath: string
+  readonly coverUrl: string
+  readonly source: number
+  readonly scanTime: number
+}
+
+/**
+ * 歌曲模型 — 本地歌曲元数据
+ * - 数据来源：FileScanService 扫描设备本地音频文件
+ * - 存储位置：本地 RelationalStore song 表（纯本地，不参与云同步）
+ * - source=0 表示本地扫描，区别于后端在线歌曲
+ */
+export class Song implements SongData {
+  private _id: string = ''
+  private _title: string = ''
+  private _artist: string = ''
+  private _album: string = ''
+  private _duration: number = 0
+  private _filePath: string = ''
+  private _coverUrl: string = ''
+  private _source: number = 0
+  private _scanTime: number = 0
+
+  get id(): string { return this._id }
+  set id(value: string) { this._id = value }
+
+  get title(): string { return this._title }
+  set title(value: string) { this._title = value }
+
+  get artist(): string { return this._artist }
+  set artist(value: string) { this._artist = value }
+
+  get album(): string { return this._album }
+  set album(value: string) { this._album = value }
+
+  get duration(): number { return this._duration }
+  set duration(value: number) { this._duration = value }
+
+  get filePath(): string { return this._filePath }
+  set filePath(value: string) { this._filePath = value }
+
+  get coverUrl(): string { return this._coverUrl }
+  set coverUrl(value: string) { this._coverUrl = value }
+
+  get source(): number { return this._source }
+  set source(value: number) { this._source = value }
+
+  get scanTime(): number { return this._scanTime }
+  set scanTime(value: number) { this._scanTime = value }
+
+  /** 工厂方法：从部分数据创建实例 */
+  static create(data: Partial<SongData>): Song {
+    const song = new Song()
+    if (data.id !== undefined) { song.id = data.id }
+    if (data.title !== undefined) { song.title = data.title }
+    if (data.artist !== undefined) { song.artist = data.artist }
+    if (data.album !== undefined) { song.album = data.album }
+    if (data.duration !== undefined) { song.duration = data.duration }
+    if (data.filePath !== undefined) { song.filePath = data.filePath }
+    if (data.coverUrl !== undefined) { song.coverUrl = data.coverUrl }
+    if (data.source !== undefined) { song.source = data.source }
+    if (data.scanTime !== undefined) { song.scanTime = data.scanTime }
+    return song
+  }
+
+  /** 序列化为纯数据对象 */
+  toObject(): SongData {
+    return {
+      id: this._id,
+      title: this._title,
+      artist: this._artist,
+      album: this._album,
+      duration: this._duration,
+      filePath: this._filePath,
+      coverUrl: this._coverUrl,
+      source: this._source,
+      scanTime: this._scanTime
+    }
+  }
+
+  /** 从数据库结果集行构造实例 */
+  static fromResultSet(row: Record<string, Object>): Song {
+    const song = new Song()
+    song.id = (row['id'] as string) ?? ''
+    song.title = (row['title'] as string) ?? ''
+    song.artist = (row['artist'] as string) ?? ''
+    song.album = (row['album'] as string) ?? ''
+    song.duration = (row['duration'] as number) ?? 0
+    song.filePath = (row['file_path'] as string) ?? ''
+    song.coverUrl = (row['cover_url'] as string) ?? ''
+    song.source = (row['source'] as number) ?? 0
+    song.scanTime = (row['scan_time'] as number) ?? 0
+    return song
+  }
+
+  /** 序列化为数据库写入格式 */
+  toValuesBucket(): Record<string, Object> {
+    return {
+      'id': this._id,
+      'title': this._title,
+      'artist': this._artist,
+      'album': this._album,
+      'duration': this._duration,
+      'file_path': this._filePath,
+      'cover_url': this._coverUrl,
+      'source': this._source,
+      'scan_time': this._scanTime
+    }
+  }
+}

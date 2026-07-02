@@ -166,9 +166,9 @@ liyang/src/main/ets/
 ## 实现阶段
 
 ### 第一阶段：基础架构
-- [ ] 数据模型定义（Song, Playlist, Lyric）
+- [x] 数据模型定义（Song, Playlist, PlaylistSong, Favorite, PlayHistory）
 - [x] UserProfile 数据模型（API模型，fromResponse/toRequestBody）
-- [x] 数据库初始化（DatabaseHelper — song本地表 + cloudSwitch + setDistributedTables）
+- [x] 数据库初始化（DatabaseHelper — song本地表 + playlist/playlist_song/favorite/play_history 云端同步表 + setDistributedTables）
 - [x] 桌面图标：`$media:layered_image`（应用启动图标）
 - [x] 启动页背景：`startWindowBackground` 配色 `$color:start_window_background`
 - [x] 权限：`ohos.permission.DISTRIBUTED_DATASYNC`（分布式数据同步）
@@ -176,7 +176,7 @@ liyang/src/main/ets/
 - [x] 认证服务（AuthService — 邮箱登录 + 邮箱注册 + 华为授权 → 调用后端 API）
 - [x] 网络服务（NetworkService — HTTP 基础请求封装，JWT Token 注入）
 - [x] LoginPage / RegisterPage — 网易云音乐风格登录/注册页
-- [ ] LoginDialog 组件（华为账号授权弹窗）
+- [x] LoginDialog 组件（华为账号授权弹窗）
 - [ ] 页面导航框架（Navigation + NavPathStack + 所有页面占位骨架）
 - [ ] 修改 module.json5（权限/路由/服务卡片配置）
 

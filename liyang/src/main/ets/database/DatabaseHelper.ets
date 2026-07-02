@@ -35,6 +35,51 @@ const SQL_CREATE_SONG = `
   )
 `
 
+// 建表SQL：歌单表（云端同步，后端数据离线缓存副本）
+const SQL_CREATE_PLAYLIST = `
+  CREATE TABLE IF NOT EXISTS playlist (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    cover_url TEXT,
+    is_local INTEGER DEFAULT 0,
+    user_id INTEGER NOT NULL,
+    create_time INTEGER,
+    update_time INTEGER
+  )
+`
+
+// 建表SQL：歌单歌曲关联表（云端同步，复合主键）
+const SQL_CREATE_PLAYLIST_SONG = `
+  CREATE TABLE IF NOT EXISTS playlist_song (
+    playlist_id INTEGER NOT NULL,
+    song_id TEXT NOT NULL,
+    sort_order INTEGER DEFAULT 0,
+    add_time INTEGER,
+    PRIMARY KEY (playlist_id, song_id)
+  )
+`
+
+// 建表SQL：收藏表（云端同步，复合主键：同一用户同一首歌最多一条）
+const SQL_CREATE_FAVORITE = `
+  CREATE TABLE IF NOT EXISTS favorite (
+    user_id INTEGER NOT NULL,
+    song_id TEXT NOT NULL,
+    favorite_time INTEGER,
+    PRIMARY KEY (user_id, song_id)
+  )
+`
+
+// 建表SQL：播放历史表（云端同步，自增主键：同一首歌多次播放）
+const SQL_CREATE_PLAY_HISTORY = `
+  CREATE TABLE IF NOT EXISTS play_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    song_id TEXT NOT NULL,
+    play_time INTEGER,
+    progress INTEGER DEFAULT 0
+  )
+`
+
 /**
  * 本地数据库初始化与管理助手
  * - 单例模式管理 RdbStore 实例
@@ -80,12 +125,17 @@ export class DatabaseHelper {
     }
   }
 
-  // 执行所有纯本地表的建表语句
+  // 执行所有建表语句（本地表 + 云同步缓存表）
   private static async createTables(store: relationalStore.RdbStore): Promise<void> {
     try {
       // 本地歌曲元数据表（仅 source=0 的本地扫描歌曲）
       await store.executeSql(SQL_CREATE_SONG)
-      hilog.info(DOMAIN, TAG, 'Local table song created successfully.')
+      // 云端同步缓存表：歌单 / 歌单歌曲关联 / 收藏 / 播放历史
+      await store.executeSql(SQL_CREATE_PLAYLIST)
+      await store.executeSql(SQL_CREATE_PLAYLIST_SONG)
+      await store.executeSql(SQL_CREATE_FAVORITE)
+      await store.executeSql(SQL_CREATE_PLAY_HISTORY)
+      hilog.info(DOMAIN, TAG, 'All tables created successfully.')
     } catch (err) {
       const error = err as BusinessError
       hilog.error(DOMAIN, TAG, 'Failed to create table. Code: %{public}d, message: %{public}s',

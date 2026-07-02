@@ -1,5 +1,6 @@
 import { AuthService } from '../service/AuthService'
 import { promptAction } from '@kit.ArkUI'
+import { LoginDialog } from '../components/LoginDialog'
 
 /**
  * 网易云风格页面颜色接口
@@ -70,6 +71,22 @@ struct Index {
 
   // 已登录用户信息
   @State nickname: string = ''
+
+  // 华为授权登录
+  @State huaweiLoading: boolean = false
+  loginDialogController: CustomDialogController = new CustomDialogController({
+    builder: LoginDialog({
+      onLoginSuccess: () => {
+        this.onHuaweiLoginSuccess()
+      }
+    }),
+    autoCancel: true,
+    alignment: DialogAlignment.Center,
+    customStyle: true,
+    cancel: () => {
+      this.huaweiLoading = false
+    }
+  })
 
   aboutToAppear(): void {
     this.checkLoginStatus()
@@ -212,6 +229,24 @@ struct Index {
         .onClick(() => {
           this.transitionToRegister()
         })
+
+      Blank(32)
+
+      // 华为账号登录按钮
+      Button('华为账号登录')
+        .fontSize(15)
+        .fontColor(COLORS.RED_PRIMARY)
+        .backgroundColor(Color.Transparent)
+        .border({ width: 1.5, color: COLORS.RED_PRIMARY, style: BorderStyle.Solid })
+        .borderRadius(26)
+        .width('70%')
+        .height(48)
+        .enabled(!this.huaweiLoading)
+        .opacity(this.welcomeControlsOpacity)
+        .animation({ duration: 250, curve: Curve.EaseIn })
+        .onClick(() => {
+          this.handleHuaweiLogin()
+        })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Center)
@@ -313,7 +348,39 @@ struct Index {
 
       Blank(28)
 
-      // 底部链接
+      // 其他登录方式分隔线
+      Row() {
+        Divider().color(COLORS.BORDER_LIGHT).layoutWeight(1).height(1)
+        Text('  其他登录方式  ')
+          .fontSize(12)
+          .fontColor(COLORS.TEXT_HINT)
+        Divider().color(COLORS.BORDER_LIGHT).layoutWeight(1).height(1)
+      }
+      .width('100%')
+      .opacity(this.loginFormOpacity)
+      .animation({ duration: 390, curve: Curve.EaseOut })
+
+      Blank(20)
+
+      // 华为账号登录按钮
+      Button('华为账号登录')
+        .fontSize(15)
+        .fontColor(COLORS.RED_PRIMARY)
+        .backgroundColor(Color.Transparent)
+        .border({ width: 1.5, color: COLORS.RED_PRIMARY, style: BorderStyle.Solid })
+        .borderRadius(25)
+        .width('100%')
+        .height(48)
+        .enabled(!this.huaweiLoading)
+        .opacity(this.loginFormOpacity)
+        .animation({ duration: 400, curve: Curve.EaseOut })
+        .onClick(() => {
+          this.handleHuaweiLogin()
+        })
+
+      Blank(28)
+
+      // 底部链接（登录页）
       Row() {
         Text('← 返回')
           .fontSize(13)
@@ -668,5 +735,30 @@ struct Index {
     this.regEmail = ''
     this.regPassword = ''
     promptAction.showToast({ message: '已退出登录' })
+  }
+
+  /**
+   * 打开华为账号授权弹窗
+   */
+  private handleHuaweiLogin(): void {
+    this.huaweiLoading = true
+    this.loginDialogController.open()
+  }
+
+  /**
+   * 华为账号登录成功回调
+   */
+  private async onHuaweiLoginSuccess(): Promise<void> {
+    this.huaweiLoading = false
+    try {
+      const authData = await AuthService.restoreLogin()
+      if (authData !== null) {
+        this.nickname = authData.nickname
+        this.pageState = PageState.HOME
+        promptAction.showToast({ message: '华为账号登录成功' })
+      }
+    } catch (_err) {
+      promptAction.showToast({ message: '获取用户信息失败' })
+    }
   }
 }
