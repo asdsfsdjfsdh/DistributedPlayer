@@ -1,5 +1,5 @@
 -- 鸿蒙悦音 - 分布式音乐播放器 数据库初始化脚本
--- Flyway 迁移：启动时自动执行
+-- Flyway 迁移：启动时自动执行，JDBC URL 已指定 characterEncoding=UTF-8
 
 -- 用户表
 CREATE TABLE IF NOT EXISTS t_user (

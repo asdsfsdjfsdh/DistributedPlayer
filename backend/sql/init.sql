@@ -1,5 +1,7 @@
 -- 鸿蒙悦音 - 分布式音乐播放器 数据库初始化脚本
--- 执行方式: mysql -u root -p < backend/sql/init.sql
+-- 执行方式: mysql -u root -p --default-character-set=utf8mb4 < backend/sql/init.sql
+
+SET NAMES utf8mb4;
 
 CREATE DATABASE IF NOT EXISTS distributed_player
   DEFAULT CHARACTER SET utf8mb4
