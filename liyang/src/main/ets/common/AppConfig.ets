@@ -28,17 +28,21 @@ export class AppConfig {
   static init(): void {
     try {
       const profiles = bundleManager.getProfileByAbilitySync('liyang', 'LiyangAbility', 'app_config')
+      hilog.info(DOMAIN, TAG, '读取到 %{public}d 个profile文件', profiles.length)
       if (profiles.length > 0) {
         AppConfig._config = JSON.parse(profiles[0]) as AppConfigData
+        hilog.info(DOMAIN, TAG, 'AppConfig加载成功, apiBaseUrl=%{public}s', AppConfig._config.apiBaseUrl)
+      } else {
+        hilog.warn(DOMAIN, TAG, '未找到app_config profile，使用默认配置')
       }
     } catch (err) {
-      hilog.error(DOMAIN, TAG, 'AppConfig初始化失败: %{public}s', JSON.stringify(err))
+      hilog.error(DOMAIN, TAG, 'AppConfig初始化失败: %{public}s', (err as Error).message)
     }
   }
 
   /** 后端 API 基础地址 */
   static get apiBaseUrl(): string {
-    return AppConfig._config?.apiBaseUrl ?? ''
+    return AppConfig._config?.apiBaseUrl ?? 'http://192.168.100.100:8080'
   }
 
   /** 网络请求连接超时（毫秒） */

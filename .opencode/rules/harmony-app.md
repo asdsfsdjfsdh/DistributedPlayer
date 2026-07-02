@@ -191,10 +191,12 @@ const TAG = 'ModuleName' // 标识当前模块，如 'NetworkService', 'AuthServ
 ### 日志格式
 
 ```typescript
-// 错误日志模板 — 必须包含 err 详情
-hilog.error(DOMAIN, TAG, '操作描述: %{public}s', JSON.stringify(err))
+// 错误日志模板 — 使用 (err as Error).message 获取错误详情
+// ❌ 禁止 JSON.stringify(err)：ArkTS 中 Error 对象不可枚举，序列化结果为 {}
+hilog.error(DOMAIN, TAG, '操作描述: %{public}s', (err as Error).message)
 
 // 带业务码的错误 — 包含 code 和 message
+// BusinessError 有 .code 和 .message 属性，直接访问不用 JSON.stringify
 hilog.error(DOMAIN, TAG, '操作描述, code: %{public}d, message: %{public}s', code, message)
 ```
 

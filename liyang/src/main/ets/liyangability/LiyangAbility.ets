@@ -11,12 +11,12 @@ export default class LiyangAbility extends UIAbility {
       AppConfig.init()
       hilog.info(DOMAIN, 'LiYang', 'success to init config of app');
     } catch (err) {
-      hilog.error(DOMAIN, 'LiYang', 'Failed to init config: %{public}s', JSON.stringify(err));
+      hilog.error(DOMAIN, 'LiYang', 'Failed to init config: %{public}s', (err as Error).message);
     }
     try {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
     } catch (err) {
-      hilog.error(DOMAIN, 'testTag', 'Failed to set colorMode. Cause: %{public}s', JSON.stringify(err));
+      hilog.error(DOMAIN, 'testTag', 'Failed to set colorMode. Cause: %{public}s', (err as Error).message);
     }
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
   }
@@ -31,7 +31,7 @@ export default class LiyangAbility extends UIAbility {
 
     windowStage.loadContent('pages/Index', (err) => {
       if (err.code) {
-        hilog.error(DOMAIN, 'testTag', 'Failed to load the content. Cause: %{public}s', JSON.stringify(err));
+        hilog.error(DOMAIN, 'testTag', 'Failed to load the content. Cause: %{public}s', (err as Error).message);
         return;
       }
       hilog.info(DOMAIN, 'testTag', 'Succeeded in loading the content.');

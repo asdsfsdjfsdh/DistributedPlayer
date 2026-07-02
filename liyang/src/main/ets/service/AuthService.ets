@@ -103,7 +103,7 @@ export class AuthService {
       await prefs.put(KEY_EMAIL, data.email)
       await prefs.flush()
     } catch (error) {
-      hilog.error(DOMAIN, TAG, 'Token持久化失败: %{public}s', JSON.stringify(error))
+      hilog.error(DOMAIN, TAG, 'Token持久化失败: %{public}s', (error as Error).message)
     }
   }
 
@@ -130,7 +130,7 @@ export class AuthService {
         avatarUrl: ''
       }
     } catch (err) {
-      hilog.warn(DOMAIN, TAG, '恢复登录态失败: %{public}s', JSON.stringify(err))
+      hilog.warn(DOMAIN, TAG, '恢复登录态失败: %{public}s', (err as Error).message)
       return null
     }
   }
@@ -148,7 +148,7 @@ export class AuthService {
       await prefs.delete(KEY_EMAIL)
       await prefs.flush()
     } catch (error) {
-      hilog.error(DOMAIN, TAG, '清除登录态失败: %{public}s', JSON.stringify(error))
+      hilog.error(DOMAIN, TAG, '清除登录态失败: %{public}s', (error as Error).message)
     }
   }
 
@@ -161,7 +161,7 @@ export class AuthService {
       const token = await prefs.get(KEY_TOKEN, '') as string
       return token.length > 0
     } catch (err) {
-      hilog.warn(DOMAIN, TAG, '检查登录状态失败: %{public}s', JSON.stringify(err))
+      hilog.warn(DOMAIN, TAG, '检查登录状态失败: %{public}s', (err as Error).message)
       return false
     }
   }

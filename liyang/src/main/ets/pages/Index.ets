@@ -659,7 +659,7 @@ struct Index {
         this.nickname = authData.nickname
       }
     } catch (err) {
-      hilog.warn(DOMAIN, TAG, '启动登录检查失败: %{public}s', JSON.stringify(err))
+      hilog.warn(DOMAIN, TAG, '启动登录检查失败: %{public}s', (err as Error).message)
     } finally {
       this.isCheckingLogin = false
     }
@@ -682,7 +682,7 @@ struct Index {
       this.pageState = PageState.HOME
       promptAction.showToast({ message: '登录成功' })
     } catch (err) {
-      hilog.error(DOMAIN, TAG, '登录失败: %{public}s', JSON.stringify(err))
+      hilog.error(DOMAIN, TAG, '登录失败: %{public}s', (err as Error).message)
       promptAction.showToast({ message: '登录失败，请检查网络' })
     } finally {
       this.loginLoading = false
@@ -720,7 +720,7 @@ struct Index {
       this.pageState = PageState.HOME
       promptAction.showToast({ message: '注册成功' })
     } catch (err) {
-      hilog.error(DOMAIN, TAG, '注册失败: %{public}s', JSON.stringify(err))
+      hilog.error(DOMAIN, TAG, '注册失败: %{public}s', (err as Error).message)
       promptAction.showToast({ message: '注册失败，请检查网络' })
     } finally {
       this.regLoading = false
@@ -764,7 +764,7 @@ struct Index {
         promptAction.showToast({ message: '华为账号登录成功' })
       }
     } catch (err) {
-      hilog.error(DOMAIN, TAG, '华为登录后获取用户信息失败: %{public}s', JSON.stringify(err))
+      hilog.error(DOMAIN, TAG, '华为登录后获取用户信息失败: %{public}s', (err as Error).message)
       promptAction.showToast({ message: '获取用户信息失败' })
     }
   }
