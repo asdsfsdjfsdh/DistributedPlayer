@@ -1,6 +1,10 @@
 import { AuthService } from '../service/AuthService'
 import { webview } from '@kit.ArkWeb'
 import { promptAction } from '@kit.ArkUI'
+import { hilog } from '@kit.PerformanceAnalysisKit'
+
+const DOMAIN = 0x0004
+const TAG = 'LoginDialog'
 
 /**
  * 华为账号授权弹窗
@@ -135,6 +139,7 @@ export struct LoginDialog {
         promptAction.showToast({ message: '授权失败，请重试' })
       }
     } catch (err) {
+      hilog.error(DOMAIN, TAG, '华为授权失败: %{public}s', JSON.stringify(err))
       promptAction.showToast({ message: '华为账号授权失败' })
     } finally {
       this.isLoading = false
@@ -150,7 +155,8 @@ export struct LoginDialog {
       // @ohos.account.osAccount 提供设备级账号信息
       // 在实际部署中替代为华为 Account Kit 调用
       return 'device_account_id'
-    } catch (_err) {
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, '获取华为OpenID失败: %{public}s', JSON.stringify(err))
       return ''
     }
   }

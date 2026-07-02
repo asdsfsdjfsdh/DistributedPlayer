@@ -165,6 +165,73 @@ const url = `${AppConfig.apiBaseUrl}${path}`  // 同步读取
 - 使用官方 `$profile:` + `bundleManager` 机制，非自定义方案
 - 不同构建变体可替换不同的 profile 文件实现环境切换
 
+## 日志规范
+
+CRITICAL: 所有异常处理（catch 块、Promise rejection、throw 前）**必须**记录日志，严禁空 catch 或仅 toast 无日志。
+
+### 日志方案
+
+统一使用 `@kit.PerformanceAnalysisKit` 的 `hilog`（禁止使用 `console.error` / `console.log`）。
+
+```typescript
+import { hilog } from '@kit.PerformanceAnalysisKit'
+
+const DOMAIN = 0x0000   // 每个文件独立常量，使用唯一值避免冲突
+const TAG = 'ModuleName' // 标识当前模块，如 'NetworkService', 'AuthService'
+```
+
+### 日志级别
+
+| 级别 | 方法 | 使用场景 |
+|---|---|---|
+| Error | `hilog.error(DOMAIN, TAG, ...)` | 影响用户功能的错误（网络失败、持久化失败、解析失败） |
+| Warn | `hilog.warn(DOMAIN, TAG, ...)` | 降级可恢复的错误（云同步失败、登录恢复失败） |
+| Info | `hilog.info(DOMAIN, TAG, ...)` | 关键流程节点（启动完成、数据库初始化完成） |
+
+### 日志格式
+
+```typescript
+// 错误日志模板 — 必须包含 err 详情
+hilog.error(DOMAIN, TAG, '操作描述: %{public}s', JSON.stringify(err))
+
+// 带业务码的错误 — 包含 code 和 message
+hilog.error(DOMAIN, TAG, '操作描述, code: %{public}d, message: %{public}s', code, message)
+```
+
+### 反面示例（禁止）
+
+```typescript
+// ❌ 空 catch — 异常被完全吞掉
+} catch (err) {
+}
+
+// ❌ 仅 toast 无日志 — err 详情丢失，上线后无法排查
+} catch (err) {
+  promptAction.showToast({ message: '操作失败' })
+}
+
+// ❌ 使用 console.error — 与项目日志方案不统一
+} catch (err) {
+  console.error('操作失败', err)
+}
+
+// ❌ throw 前无日志 — 上下文信息丢失
+if (response.code !== 200) {
+  throw new Error(response.message)
+}
+```
+
+### DOMAIN 值分配
+
+| DOMAIN | 文件 |
+|--------|------|
+| `0x0001` | `service/NetworkService.ets` |
+| `0x0002` | `service/AuthService.ets` |
+| `0x0003` | `pages/Index.ets` |
+| `0x0004` | `components/LoginDialog.ets` |
+| `0x0005` | `common/AppConfig.ets` |
+| 新增文件按顺序递增 |
+
 ## Linting
 
 Config `code-linter.json5` — lints `**/*.ets`，使用 `@performance/recommended` + `@typescript-eslint/recommended`。

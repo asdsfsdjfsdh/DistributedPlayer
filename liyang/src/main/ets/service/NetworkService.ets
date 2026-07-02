@@ -1,6 +1,10 @@
 import { http } from '@kit.NetworkKit'
 import { BusinessError, SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit'
+import { hilog } from '@kit.PerformanceAnalysisKit'
 import { AppConfig } from '../common/AppConfig'
+
+const DOMAIN = 0x0001
+const TAG = 'NetworkService'
 
 /**
  * HTTP 通用响应结构（对应后端 Result<T>）
@@ -115,6 +119,7 @@ export class NetworkService {
 
       httpRequest.request(url, options, (err: BusinessError, data: http.HttpResponse) => {
         if (err) {
+          hilog.error(DOMAIN, TAG, 'HTTP请求失败, path: %{public}s, message: %{public}s', path, err.message)
           reject(new Error(`网络请求失败: ${err.message}`))
           httpRequest.destroy()
           return
@@ -125,7 +130,9 @@ export class NetworkService {
           const response: ApiResponse<T> = JSON.parse(responseText)
           resolve(response)
         } catch (parseErr) {
-          reject(new Error('响应解析失败'))
+          hilog.error(DOMAIN, TAG, '响应JSON解析失败, path: %{public}s, error: %{public}s',
+            path, JSON.stringify(parseErr))
+          reject(new Error(`响应解析失败: ${(parseErr as Error).message}`))
         }
         httpRequest.destroy()
       })

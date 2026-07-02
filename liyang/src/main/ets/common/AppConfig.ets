@@ -1,4 +1,8 @@
 import { bundleManager } from '@kit.AbilityKit'
+import { hilog } from '@kit.PerformanceAnalysisKit'
+
+const DOMAIN = 0x0005
+const TAG = 'AppConfig'
 
 /**
  * 应用配置数据结构（与 resources/base/profile/app_config.json 对应）
@@ -28,7 +32,7 @@ export class AppConfig {
         AppConfig._config = JSON.parse(profiles[0]) as AppConfigData
       }
     } catch (err) {
-      console.error('AppConfig 初始化失败:', JSON.stringify(err))
+      hilog.error(DOMAIN, TAG, 'AppConfig初始化失败: %{public}s', JSON.stringify(err))
     }
   }
 

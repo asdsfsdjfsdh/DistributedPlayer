@@ -1,5 +1,9 @@
 import { NetworkService, LoginResponseData } from './NetworkService'
 import { preferences } from '@kit.ArkData'
+import { hilog } from '@kit.PerformanceAnalysisKit'
+
+const DOMAIN = 0x0002
+const TAG = 'AuthService'
 
 /**
  * 本地存储 Key 常量
@@ -30,6 +34,7 @@ export class AuthService {
     })
 
     if (response.code !== 200) {
+      hilog.error(DOMAIN, TAG, '登录失败, code: %{public}d, message: %{public}s', response.code, response.message)
       throw new Error(response.message || '登录失败')
     }
 
@@ -53,6 +58,7 @@ export class AuthService {
     })
 
     if (response.code !== 200) {
+      hilog.error(DOMAIN, TAG, '注册失败, code: %{public}d, message: %{public}s', response.code, response.message)
       throw new Error(response.message || '注册失败')
     }
 
@@ -72,6 +78,7 @@ export class AuthService {
     })
 
     if (response.code !== 200) {
+      hilog.error(DOMAIN, TAG, '华为授权登录失败, code: %{public}d, message: %{public}s', response.code, response.message)
       throw new Error(response.message || '华为授权登录失败')
     }
 
@@ -96,7 +103,7 @@ export class AuthService {
       await prefs.put(KEY_EMAIL, data.email)
       await prefs.flush()
     } catch (error) {
-      // TODO: Implement error handling.
+      hilog.error(DOMAIN, TAG, 'Token持久化失败: %{public}s', JSON.stringify(error))
     }
   }
 
@@ -123,6 +130,7 @@ export class AuthService {
         avatarUrl: ''
       }
     } catch (err) {
+      hilog.warn(DOMAIN, TAG, '恢复登录态失败: %{public}s', JSON.stringify(err))
       return null
     }
   }
@@ -140,7 +148,7 @@ export class AuthService {
       await prefs.delete(KEY_EMAIL)
       await prefs.flush()
     } catch (error) {
-      // TODO: Implement error handling.
+      hilog.error(DOMAIN, TAG, '清除登录态失败: %{public}s', JSON.stringify(error))
     }
   }
 
@@ -148,8 +156,13 @@ export class AuthService {
    * 检查是否已登录（本地是否有 Token）
    */
   static async isLoggedIn(): Promise<boolean> {
-    const prefs = await preferences.getPreferences(getContext(), STORE_NAME)
-    const token = await prefs.get(KEY_TOKEN, '') as string
-    return token.length > 0
+    try {
+      const prefs = await preferences.getPreferences(getContext(), STORE_NAME)
+      const token = await prefs.get(KEY_TOKEN, '') as string
+      return token.length > 0
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, '检查登录状态失败: %{public}s', JSON.stringify(err))
+      return false
+    }
   }
 }

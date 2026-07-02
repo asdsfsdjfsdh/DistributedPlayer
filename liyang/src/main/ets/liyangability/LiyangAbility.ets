@@ -7,7 +7,12 @@ const DOMAIN = 0x0000;
 
 export default class LiyangAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
-    AppConfig.init()
+    try{
+      AppConfig.init()
+      hilog.info(DOMAIN, 'LiYang', 'success to init config of app');
+    } catch (err) {
+      hilog.error(DOMAIN, 'LiYang', 'Failed to init config: %{public}s', JSON.stringify(err));
+    }
     try {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
     } catch (err) {

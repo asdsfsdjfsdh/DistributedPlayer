@@ -1,6 +1,10 @@
 import { AuthService } from '../service/AuthService'
 import { promptAction } from '@kit.ArkUI'
+import { hilog } from '@kit.PerformanceAnalysisKit'
 import { LoginDialog } from '../components/LoginDialog'
+
+const DOMAIN = 0x0003
+const TAG = 'Index'
 
 /**
  * 网易云风格页面颜色接口
@@ -655,7 +659,7 @@ struct Index {
         this.nickname = authData.nickname
       }
     } catch (err) {
-      // 保持欢迎页
+      hilog.warn(DOMAIN, TAG, '启动登录检查失败: %{public}s', JSON.stringify(err))
     } finally {
       this.isCheckingLogin = false
     }
@@ -678,6 +682,7 @@ struct Index {
       this.pageState = PageState.HOME
       promptAction.showToast({ message: '登录成功' })
     } catch (err) {
+      hilog.error(DOMAIN, TAG, '登录失败: %{public}s', JSON.stringify(err))
       promptAction.showToast({ message: '登录失败，请检查网络' })
     } finally {
       this.loginLoading = false
@@ -715,6 +720,7 @@ struct Index {
       this.pageState = PageState.HOME
       promptAction.showToast({ message: '注册成功' })
     } catch (err) {
+      hilog.error(DOMAIN, TAG, '注册失败: %{public}s', JSON.stringify(err))
       promptAction.showToast({ message: '注册失败，请检查网络' })
     } finally {
       this.regLoading = false
@@ -757,7 +763,8 @@ struct Index {
         this.pageState = PageState.HOME
         promptAction.showToast({ message: '华为账号登录成功' })
       }
-    } catch (_err) {
+    } catch (err) {
+      hilog.error(DOMAIN, TAG, '华为登录后获取用户信息失败: %{public}s', JSON.stringify(err))
       promptAction.showToast({ message: '获取用户信息失败' })
     }
   }
