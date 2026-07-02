@@ -22,14 +22,14 @@ const STORE_NAME = 'distributed_player_prefs'
 export class AuthService {
 
   /**
-   * 邮箱登录
-   * @param email 邮箱
+   * 邮箱或用户名登录
+   * @param account 邮箱或用户名
    * @param password 密码
    * @returns 登录响应数据
    */
-  static async login(email: string, password: string): Promise<LoginResponseData> {
+  static async login(account: string, password: string): Promise<LoginResponseData> {
     const response = await NetworkService.post<LoginResponseData>('/api/auth/login', {
-      "email": email,
+      "account": account,
       "password": password
     })
 

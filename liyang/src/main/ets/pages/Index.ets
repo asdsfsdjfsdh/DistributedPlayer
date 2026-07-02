@@ -62,7 +62,7 @@ struct Index {
   @State isCheckingLogin: boolean = true
 
   // 表单字段
-  @State loginEmail: string = ''
+  @State loginAccount: string = ''
   @State loginPassword: string = ''
   @State loginShowPassword: boolean = false
   @State loginLoading: boolean = false
@@ -273,19 +273,19 @@ struct Index {
   @Builder
   buildLoginForm() {
     Column() {
-      // 邮箱输入框
+      // 邮箱/用户名输入框
       Row() {
-        TextInput({ placeholder: '请输入邮箱', text: this.loginEmail })
+        TextInput({ placeholder: '邮箱/用户名', text: this.loginAccount })
           .placeholderColor(COLORS.TEXT_HINT)
           .placeholderFont({ size: 15 })
           .fontColor(COLORS.TEXT_PRIMARY)
           .fontSize(15)
           .backgroundColor(Color.Transparent)
-          .type(InputType.Email)
+          .type(InputType.Normal)
           .layoutWeight(1)
           .height(50)
           .onChange((value: string) => {
-            this.loginEmail = value
+            this.loginAccount = value
           })
       }
       .width('100%')
@@ -666,8 +666,8 @@ struct Index {
   }
 
   private async handleLogin(): Promise<void> {
-    if (this.loginEmail.trim().length === 0) {
-      promptAction.showToast({ message: '请输入邮箱' })
+    if (this.loginAccount.trim().length === 0) {
+      promptAction.showToast({ message: '请输入邮箱或用户名' })
       return
     }
     if (this.loginPassword.length === 0) {
@@ -677,7 +677,7 @@ struct Index {
 
     this.loginLoading = true
     try {
-      const result = await AuthService.login(this.loginEmail.trim(), this.loginPassword)
+      const result = await AuthService.login(this.loginAccount.trim(), this.loginPassword)
       this.nickname = result.nickname
       this.pageState = PageState.HOME
       promptAction.showToast({ message: '登录成功' })
@@ -735,7 +735,7 @@ struct Index {
     this.loginFormOpacity = 0
     this.registerFormOpacity = 0
     this.nickname = ''
-    this.loginEmail = ''
+    this.loginAccount = ''
     this.loginPassword = ''
     this.regNickname = ''
     this.regEmail = ''

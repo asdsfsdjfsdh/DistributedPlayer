@@ -62,13 +62,23 @@ public class UserService {
     }
 
     /**
-     * 邮箱登录
+     * 邮箱或用户名登录
      */
     public LoginResponse login(LoginRequest request) {
-        // 查询用户
+        String account = request.getAccount();
+
+        // 先按邮箱查询
         User user = userMapper.selectOne(
-                new LambdaQueryWrapper<User>().eq(User::getEmail, request.getEmail())
+                new LambdaQueryWrapper<User>().eq(User::getEmail, account)
         );
+
+        // 邮箱未匹配则按昵称查询
+        if (user == null) {
+            user = userMapper.selectOne(
+                    new LambdaQueryWrapper<User>().eq(User::getNickname, account)
+            );
+        }
+
         if (user == null) {
             throw new RuntimeException(ResultCode.USER_NOT_FOUND.getMessage());
         }
@@ -85,7 +95,7 @@ public class UserService {
 
         // 生成Token
         String token = jwtTokenProvider.generateToken(user.getId(), user.getEmail());
-        log.info("用户登录成功: email={}", user.getEmail());
+        log.info("用户登录成功: account={}", account);
 
         return new LoginResponse(token, user.getId(), user.getNickname(), user.getEmail(), user.getAvatarUrl());
     }
