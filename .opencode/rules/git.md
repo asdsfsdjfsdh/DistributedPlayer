@@ -43,6 +43,8 @@ CRITICAL: 每个功能点实现完成后，必须立即执行 git commit，不�
 
 CRITICAL: 每次提交只包含相关联的变更，避免将不相关的功能混在一个 commit 中。
 
+CRITICAL: 每次对话 session 中的代码变更完成后，必须立即执行 git 提交，不得跨 session 累积未提交变更。
+
 ## 计划文件
 
 CRITICAL: `docs/implementation-plan.md`、`docs/backend-plan.md`、`opencode.json`、`AGENTS.md` 四个文件必须纳入 git 版本管理，保证团队协作时计划同步。
