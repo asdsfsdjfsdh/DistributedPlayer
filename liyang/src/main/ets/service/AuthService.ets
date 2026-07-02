@@ -132,12 +132,16 @@ export class AuthService {
    */
   static async logout(): Promise<void> {
     NetworkService.clearToken()
-    const prefs = await preferences.getPreferences(getContext(), STORE_NAME)
-    await prefs.delete(KEY_TOKEN)
-    await prefs.delete(KEY_USER_ID)
-    await prefs.delete(KEY_NICKNAME)
-    await prefs.delete(KEY_EMAIL)
-    await prefs.flush()
+    try {
+      const prefs = await preferences.getPreferences(getContext(), STORE_NAME)
+      await prefs.delete(KEY_TOKEN)
+      await prefs.delete(KEY_USER_ID)
+      await prefs.delete(KEY_NICKNAME)
+      await prefs.delete(KEY_EMAIL)
+      await prefs.flush()
+    } catch (error) {
+      // TODO: Implement error handling.
+    }
   }
 
   /**
