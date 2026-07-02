@@ -31,10 +31,14 @@
 
 ```
 liyang/src/main/ets/
+  ├── common/          # 公共工具
+  │   └── AppConfig.ets           # 应用全局配置
   ├── model/           # 数据模型
   │   ├── Song.ets
   │   ├── Playlist.ets
-  │   ├── Lyric.ets
+  │   ├── PlaylistSong.ets
+  │   ├── Favorite.ets
+  │   ├── PlayHistory.ets
   │   └── UserProfile.ets
   ├── database/        # 数据库层
   │   └── DatabaseHelper.ets
@@ -49,11 +53,12 @@ liyang/src/main/ets/
   │   ├── MusicViewModel.ets
   │   └── PlayerViewModel.ets
   ├── components/      # 可复用UI组件
+  ├── components/      # 可复用UI组件
+  │   ├── LoginDialog.ets         # 华为登录授权弹窗
   │   ├── MusicItem.ets
   │   ├── PlayControlBar.ets
   │   ├── LyricsView.ets
-  │   ├── SearchBar.ets
-  │   └── LoginDialog.ets         # 华为登录授权弹窗
+  │   └── SearchBar.ets
   ├── pages/           # 页面
   │   ├── Index.ets               # 音乐首页
   │   ├── PlaylistPage.ets        # 歌单详情
@@ -127,6 +132,7 @@ liyang/src/main/ets/
 | name | TEXT | 歌单名称 |
 | cover_url | TEXT | 封面图 |
 | is_local | INTEGER | 0=在线 1=本地创建 |
+| user_id | INTEGER | 归属用户，数据隔离 |
 | create_time | INTEGER | 创建时间戳 |
 | update_time | INTEGER | 更新时间戳 |
 
@@ -142,14 +148,16 @@ liyang/src/main/ets/
 ### favorite（云端同步表）
 | 字段 | 类型 | 说明 |
 |---|---|---|
+| user_id | INTEGER | 归属用户，数据隔离 |
 | song_id | TEXT | FK → song（在线歌曲ID） |
 | favorite_time | INTEGER | 收藏时间 |
-| PK: user_id 由后端 API 鉴定 |
+| PK: (user_id, song_id) |
 
 ### play_history（云端同步表）
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | id (PK) | INTEGER | 自增 |
+| user_id | INTEGER | 归属用户，数据隔离 |
 | song_id | TEXT | FK → song |
 | play_time | INTEGER | 播放时间戳 |
 | progress | INTEGER | 播放进度(ms) |
