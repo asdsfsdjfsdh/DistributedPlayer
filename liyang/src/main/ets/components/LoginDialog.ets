@@ -49,9 +49,9 @@ export struct LoginDialog {
       } else {
         // 授权说明区域
         Column() {
-          Text('   ')
-            .fontSize(64)
-            .margin({ top: 16, bottom: 12 })
+          Text('🎵')
+            .fontSize(48)
+            .margin(12)
 
           Text('授权鸿蒙悦音访问您的华为账号')
             .fontSize(16)
