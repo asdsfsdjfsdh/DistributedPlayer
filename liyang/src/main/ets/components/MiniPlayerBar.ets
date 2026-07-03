@@ -89,7 +89,7 @@ export struct MiniPlayerBar {
               .fontColor('#FFFFFF')
           } else {
             Text('▸')
-              .fontSize(14)
+              .fontSize(18)
               .fontColor(this.state === PlayerBarState.EMPTY ? '#666666' : '#FFFFFF')
           }
         }
