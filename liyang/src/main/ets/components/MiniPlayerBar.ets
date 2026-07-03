@@ -1,13 +1,15 @@
 /**
- * MiniPlayerBar — 底部音乐控制条（单例组件）
+ * MiniPlayerBar — 底部音乐控制条
  *
  * 状态机驱动：
  *   EMPTY   — 暂无歌曲（无历史记录），显示占位
  *   PAUSED  — 暂停中（有历史记录，显示上次歌曲），播放键显示 ►
  *   PLAYING — 播放中，播放键显示 ‖
  *
+ * 通过 @ObjectLink 从父级 PlayerViewModel 获取状态，不自行管理业务逻辑。
  * 水平布局：圆形唱片占位 + 歌名(加粗) + 歌手(小字) + ►播放键 + ≡歌单键
  */
+import { PlayerViewModel } from '../viewmodel/PlayerViewModel'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 
 const DOMAIN = 0x0006
@@ -24,11 +26,7 @@ export enum PlayerBarState {
 
 @Component
 export struct MiniPlayerBar {
-  @Prop state: PlayerBarState = PlayerBarState.EMPTY
-  @Prop songName: string = ''
-  @Prop artistName: string = ''
-  onPlayClick: () => void = () => {}
-  onPlaylistClick: () => void = () => {}
+  @ObjectLink viewModel: PlayerViewModel
 
   build() {
     Row() {
@@ -39,8 +37,8 @@ export struct MiniPlayerBar {
           .height(20)
           .borderRadius(10)
           .backgroundColor(
-            this.state === PlayerBarState.EMPTY ? '#444444' :
-            this.state === PlayerBarState.PLAYING ? '#EC4141' : '#666666'
+            this.viewModel.barState === PlayerBarState.EMPTY ? '#444444' :
+            this.viewModel.barState === PlayerBarState.PLAYING ? '#EC4141' : '#666666'
           )
       }
       .width(36)
@@ -55,18 +53,16 @@ export struct MiniPlayerBar {
 
       // 歌名 + 歌手（垂直排列）
       Column() {
-        // 歌名行：无歌曲时显示"暂无歌曲"
-        Text(this.state === PlayerBarState.EMPTY ? '暂无歌曲' : this.songName)
+        Text(this.viewModel.barState === PlayerBarState.EMPTY ? '暂无歌曲' : this.viewModel.songName)
           .fontSize(14)
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.state === PlayerBarState.EMPTY ? '#999999' : '#FFFFFF')
+          .fontColor(this.viewModel.barState === PlayerBarState.EMPTY ? '#999999' : '#FFFFFF')
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
 
-        // 歌手行：仅在有歌曲时显示
-        if (this.state !== PlayerBarState.EMPTY) {
-          Text(this.artistName)
+        if (this.viewModel.barState !== PlayerBarState.EMPTY) {
+          Text(this.viewModel.artistName)
             .fontSize(12)
             .fontColor('#B3B3B3')
             .maxLines(1)
@@ -83,23 +79,23 @@ export struct MiniPlayerBar {
       Row() {
         // 播放/暂停键
         Button() {
-          if (this.state === PlayerBarState.PLAYING) {
+          if (this.viewModel.barState === PlayerBarState.PLAYING) {
             Text('‖')
               .fontSize(16)
               .fontColor('#FFFFFF')
           } else {
             Text('►')
               .fontSize(22)
-              .fontColor(this.state === PlayerBarState.EMPTY ? '#666666' : '#FFFFFF')
+              .fontColor(this.viewModel.barState === PlayerBarState.EMPTY ? '#666666' : '#FFFFFF')
           }
         }
         .width(36)
         .height(36)
         .borderRadius(18)
-        .backgroundColor(this.state === PlayerBarState.EMPTY ? '#333333' : '#EC4141')
-        .enabled(this.state !== PlayerBarState.EMPTY)
+        .backgroundColor(this.viewModel.barState === PlayerBarState.EMPTY ? '#333333' : '#EC4141')
+        .enabled(this.viewModel.barState !== PlayerBarState.EMPTY)
         .onClick(() => {
-          this.onPlayClick()
+          this.viewModel.togglePlay()
         })
 
         // 歌单键
@@ -114,7 +110,7 @@ export struct MiniPlayerBar {
         .backgroundColor('#2A2A2A')
         .border({ width: 1, color: '#555555' })
         .onClick(() => {
-          this.onPlaylistClick()
+          this.viewModel.openPlaylist()
         })
       }
       .margin({ right: 12 })

@@ -22,6 +22,52 @@ liyang/src/main/ets/
 └── liyangbackupability/
 ```
 
+## MVVM 架构规范
+
+CRITICAL: Page 组件**禁止**持有业务状态和业务逻辑，遵循 `@Observed` ViewModel + `@ObjectLink` Component 的 MVVM 模式。
+
+### 职责划分
+
+| 层 | 装饰器 | 职责 | 反例 |
+|---|---|---|---|
+| **Page** | `@Component` | 页面布局、组件编排、持有 ViewModel | ❌ 在 Page 中定义 `onPlayClick()`、`playerBarState` 等 |
+| **ViewModel** | `@Observed` | 持有状态字段 + 业务方法（`togglePlay()` 等） | ❌ 导入 UI 组件或页面路由 |
+| **Component** | `@Component` + `@ObjectLink` | 纯 UI 渲染，读取 viewModel 状态，调用 viewModel 方法 | ❌ 在 Component 内部自行管理业务状态 |
+
+### 标准模式
+
+```typescript
+// Page — 只做布局和创建 ViewModel
+@State playerViewModel: PlayerViewModel = new PlayerViewModel()
+// 布局中：MiniPlayerBar({ viewModel: this.playerViewModel })
+
+// ViewModel — @Observed 持有状态 + 业务逻辑
+@Observed
+export class PlayerViewModel {
+  barState: PlayerBarState = PlayerBarState.EMPTY
+  togglePlay(): void { /* 业务逻辑 */ }
+}
+
+// Component — @ObjectLink 引用 ViewModel，纯 UI
+@Component
+export struct MiniPlayerBar {
+  @ObjectLink viewModel: PlayerViewModel
+  // 读取 viewModel.barState，调用 viewModel.togglePlay()
+}
+```
+
+### 反面示例（禁止）
+
+```typescript
+// ❌ Page 中定义播放状态和点击逻辑 — 违反职责分离
+@Component
+struct MainPage {
+  @State playerBarState: PlayerBarState = ...    // 应属于 ViewModel
+  @State currentSongName: string = ''             // 应属于 ViewModel
+  onPlayClick(): void { /* ... */ }              // 应属于 ViewModel
+}
+```
+
 ## Model 设计规范
 
 所有数据模型必须遵循以下四层结构：
