@@ -239,3 +239,11 @@ if (response.code !== 200) {
 Config `code-linter.json5` — lints `**/*.ets`，使用 `@performance/recommended` + `@typescript-eslint/recommended`。
 
 忽略目录：`ohosTest/`, `test/`, `mock/`, `build/`, `oh_modules/`, `.preview/`。
+
+## 图标规范
+
+CRITICAL: UI 中使用的图标**禁止使用 3D / emoji 风格图标**（如 🔍 📝 👤 👁 🙈 等），必须使用**线条风格（line-style）**图标或纯文字替代。
+
+- ✅ 允许：线条 Unicode（`◎` `○` `◉` `♫` `▸` `‖` `≡` `✎`）、SymbolGlyph、SVG 资源
+- ❌ 禁止：3D emoji 图标（`🔍` `📝` `👤` `👁` `🙈` 等）
+- 暂时保留：`🎵` 作为品牌占位图标，后续替换为 SVG
