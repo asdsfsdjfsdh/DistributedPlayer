@@ -3,10 +3,10 @@
  *
  * 状态机驱动：
  *   EMPTY   — 暂无歌曲（无历史记录），显示占位
- *   PAUSED  — 暂停中（有历史记录，显示上次歌曲），播放键显示 ▸
+ *   PAUSED  — 暂停中（有历史记录，显示上次歌曲），播放键显示 ►
  *   PLAYING — 播放中，播放键显示 ‖
  *
- * 水平布局：圆形唱片占位 + 歌名(加粗) + 歌手(小字) + ▸播放键 + ≡歌单键
+ * 水平布局：圆形唱片占位 + 歌名(加粗) + 歌手(小字) + ►播放键 + ≡歌单键
  */
 import { hilog } from '@kit.PerformanceAnalysisKit'
 
@@ -88,8 +88,8 @@ export struct MiniPlayerBar {
               .fontSize(16)
               .fontColor('#FFFFFF')
           } else {
-            Text('▸')
-              .fontSize(18)
+            Text('►')
+              .fontSize(22)
               .fontColor(this.state === PlayerBarState.EMPTY ? '#666666' : '#FFFFFF')
           }
         }
