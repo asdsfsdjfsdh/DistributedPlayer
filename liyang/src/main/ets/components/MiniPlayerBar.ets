@@ -3,11 +3,12 @@
  *
  * 状态机驱动：
  *   EMPTY   — 暂无歌曲（无历史记录），显示占位
- *   PAUSED  — 暂停中（有历史记录，显示上次歌曲），播放键显示 ►
- *   PLAYING — 播放中，播放键显示 ‖
+ *   PAUSED  — 暂停中（有历史记录，显示上次歌曲），播放键显示 ▶ 图标
+ *   PLAYING — 播放中，播放键显示 ⏸ 图标
  *
  * 通过 @ObjectLink 从父级 PlayerViewModel 获取状态，不自行管理业务逻辑。
- * 水平布局：圆形唱片占位 + 歌名(加粗) + 歌手(小字) + ►播放键 + ≡歌单键
+ * 水平布局：圆形唱片占位 + 歌名(加粗) + 歌手(小字) + 播放键 + ≡歌单键
+ * 图标使用 SVG 资源（icon_play.svg / icon_pause.svg），通过 fillColor 动态着色
  */
 import { PlayerViewModel } from '../viewmodel/PlayerViewModel'
 import { hilog } from '@kit.PerformanceAnalysisKit'
@@ -80,13 +81,15 @@ export struct MiniPlayerBar {
         // 播放/暂停键
         Button() {
           if (this.viewModel.barState === PlayerBarState.PLAYING) {
-            Text('‖')
-              .fontSize(16)
-              .fontColor('#FFFFFF')
+            Image($rawfile('icon_pause.svg'))
+              .width(20)
+              .height(20)
+              .fillColor('#FFFFFF')
           } else {
-            Text('►')
-              .fontSize(22)
-              .fontColor(this.viewModel.barState === PlayerBarState.EMPTY ? '#666666' : '#FFFFFF')
+            Image($rawfile('icon_play.svg'))
+              .width(22)
+              .height(22)
+              .fillColor(this.viewModel.barState === PlayerBarState.EMPTY ? '#666666' : '#FFFFFF')
           }
         }
         .width(36)

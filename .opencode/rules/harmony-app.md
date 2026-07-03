@@ -288,8 +288,29 @@ Config `code-linter.json5` — lints `**/*.ets`，使用 `@performance/recommend
 
 ## 图标规范
 
-CRITICAL: UI 中使用的图标**禁止使用 3D / emoji 风格图标**（如 🔍 📝 👤 👁 🙈 等），必须使用**线条风格（line-style）**图标或纯文字替代。
+CRITICAL: UI 中使用的图标**禁止使用 3D / emoji 风格图标**（如 🔍 📝 👤 👁 🙈 等），优先使用 **SVG 资源**，次选线条 Unicode 或 SymbolGlyph。
 
-- ✅ 允许：线条 Unicode（`◎` `○` `◉` `♫` `►` `‖` `≡` `✎`）、SymbolGlyph、SVG 资源
-- ❌ 禁止：3D emoji 图标（`🔍` `📝` `👤` `👁` `🙈` 等）
+### 图标方案优先级
+
+| 优先级 | 方案 | 用法 | 适用场景 |
+|---|---|---|---|
+| **1** | SVG 资源 | `Image($rawfile('icon_play.svg'))` + `fillColor()` | 交互按钮、状态指示 |
+| **2** | SymbolGlyph | 系统图标 | 导航、工具栏 |
+| **3** | 线条 Unicode | `○` `◎` `◉` `♫` `✎` `≡` | 占位、装饰标记 |
+
+### SVG 图标存放与命名
+
+- 目录：`src/main/resources/rawfile/`
+- 命名：`icon_<用途>.svg`（如 `icon_play.svg`、`icon_pause.svg`）
+- 通过 `Image($rawfile('icon_xxx.svg'))` 引用，用 `.fillColor()` 动态着色
+- SVG 内默认 fill 设为 `#FFFFFF`，运行态由代码按状态着色
+
+### 允许的 Unicode（限非按钮场景）
+
+`◎` `○` `◉` `♫` `✎` `≡` — 仅用于页面占位和装饰标记，交互按钮**必须**使用 SVG
+
+### 禁止
+
+- ❌ 3D emoji 图标（`🔍` `📝` `👤` `👁` `🙈` 等）
+- ❌ 按钮 / 交互区域使用 Unicode 文本字符代替图标
 - 暂时保留：`🎵` 作为品牌占位图标，后续替换为 SVG
