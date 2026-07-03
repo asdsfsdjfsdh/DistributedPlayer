@@ -49,8 +49,10 @@ export struct LoginDialog {
       } else {
         // 授权说明区域
         Column() {
-          Text('🎵')
-            .fontSize(48)
+          Image($rawfile('icon_music.svg'))
+            .width(48)
+            .height(48)
+            .fillColor('#FFFFFF')
             .margin(12)
 
           Text('授权鸿蒙悦音访问您的华为账号')

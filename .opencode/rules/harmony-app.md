@@ -288,29 +288,32 @@ Config `code-linter.json5` — lints `**/*.ets`，使用 `@performance/recommend
 
 ## 图标规范
 
-CRITICAL: UI 中使用的图标**禁止使用 3D / emoji 风格图标**（如 🔍 📝 👤 👁 🙈 等），优先使用 **SVG 资源**，次选线条 Unicode 或 SymbolGlyph。
-
-### 图标方案优先级
-
-| 优先级 | 方案 | 用法 | 适用场景 |
-|---|---|---|---|
-| **1** | SVG 资源 | `Image($rawfile('icon_play.svg'))` + `fillColor()` | 交互按钮、状态指示 |
-| **2** | SymbolGlyph | 系统图标 | 导航、工具栏 |
-| **3** | 线条 Unicode | `○` `◎` `◉` `♫` `✎` `≡` | 占位、装饰标记 |
+CRITICAL: 所有 UI 图标**必须使用 SVG 资源**，**禁止**使用 3D emoji、Unicode 文本字符或 SymbolGlyph 作为图标。
 
 ### SVG 图标存放与命名
 
 - 目录：`src/main/resources/rawfile/`
-- 命名：`icon_<用途>.svg`（如 `icon_play.svg`、`icon_pause.svg`）
-- 通过 `Image($rawfile('icon_xxx.svg'))` 引用，用 `.fillColor()` 动态着色
-- SVG 内默认 fill 设为 `#FFFFFF`，运行态由代码按状态着色
+- 命名：`icon_<用途>.svg`（如 `icon_play.svg`、`icon_search.svg`）
+- 引用：`Image($rawfile('icon_xxx.svg'))` + `.fillColor()` 动态着色
+- SVG 内默认 fill/stroke 设为 `#FFFFFF`，运行态由代码按状态着色
+- 所有 Button / 交互区域统一使用 SVG，不得用 Unicode 文本字符代替
 
-### 允许的 Unicode（限非按钮场景）
+### 现有图标清单
 
-`◎` `○` `◉` `♫` `✎` `≡` — 仅用于页面占位和装饰标记，交互按钮**必须**使用 SVG
+| 文件名 | 用途 |
+|---|---|
+| `icon_play.svg` | 播放按钮 |
+| `icon_pause.svg` | 暂停按钮 |
+| `icon_playlist.svg` | 歌单菜单 |
+| `icon_search.svg` | 搜索 |
+| `icon_edit.svg` | 编辑 / 笔记 |
+| `icon_eye.svg` | 密码可见 |
+| `icon_eye_off.svg` | 密码隐藏 |
+| `icon_music.svg` | 音乐音符（品牌 / 占位） |
+| `icon_avatar.svg` | 默认头像 |
 
 ### 禁止
 
 - ❌ 3D emoji 图标（`🔍` `📝` `👤` `👁` `🙈` 等）
-- ❌ 按钮 / 交互区域使用 Unicode 文本字符代替图标
-- 暂时保留：`🎵` 作为品牌占位图标，后续替换为 SVG
+- ❌ Unicode 文本字符代替图标（包括 `◎` `○` `◉` `♫` `✎` `≡` `►` `‖` 等）
+- ❌ SymbolGlyph 代替自定义图标

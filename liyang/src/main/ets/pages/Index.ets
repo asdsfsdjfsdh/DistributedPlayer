@@ -2,6 +2,7 @@ import { AuthService } from '../service/AuthService'
 import { promptAction } from '@kit.ArkUI'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { LoginDialog } from '../components/LoginDialog'
+import { MainPage } from '../pages/MainPage'
 
 const DOMAIN = 0x0003
 const TAG = 'Index'
@@ -147,8 +148,10 @@ struct Index {
       Blank()
       Blank()
 
-      Text('🎵')
-        .fontSize(this.pageState === PageState.WELCOME ? 72 : 48)
+      Image($rawfile('icon_music.svg'))
+        .width(this.pageState === PageState.WELCOME ? 72 : 48)
+        .height(this.pageState === PageState.WELCOME ? 72 : 48)
+        .fillColor('#FFFFFF')
         .margin({ bottom: this.pageState === PageState.WELCOME ? 20 : 12 })
         .animation({ duration: 380, curve: Curve.EaseOut })
 
@@ -314,11 +317,11 @@ struct Index {
             this.loginPassword = value
           })
 
-        Text(this.loginShowPassword ? '🙈' : '👁')
-          .fontSize(18)
+        Image($rawfile(this.loginShowPassword ? 'icon_eye.svg' : 'icon_eye_off.svg'))
           .width(40)
           .height(40)
-          .textAlign(TextAlign.Center)
+          .padding(8)
+          .fillColor('#999999')
           .onClick(() => {
             this.loginShowPassword = !this.loginShowPassword
           })
@@ -484,11 +487,11 @@ struct Index {
             this.regPassword = value
           })
 
-        Text(this.regShowPassword ? '🙈' : '👁')
-          .fontSize(18)
+        Image($rawfile(this.regShowPassword ? 'icon_eye.svg' : 'icon_eye_off.svg'))
           .width(40)
           .height(40)
-          .textAlign(TextAlign.Center)
+          .padding(8)
+          .fillColor('#999999')
           .onClick(() => {
             this.regShowPassword = !this.regShowPassword
           })
@@ -553,49 +556,12 @@ struct Index {
    */
   @Builder
   buildHomePage() {
-    Column() {
-      Row() {
-        Text(`你好，${this.nickname}`)
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(COLORS.TEXT_PRIMARY)
-
-        Blank()
-
-        Button('退出')
-          .fontSize(13)
-          .fontColor(COLORS.TEXT_HINT)
-          .backgroundColor(Color.Transparent)
-          .onClick(() => {
-            this.handleLogout()
-          })
+    MainPage({
+      nickname: this.nickname,
+      onLogout: () => {
+        this.handleLogout()
       }
-      .width('100%')
-      .padding({ left: 24, right: 24, top: 48 })
-
-      Column() {
-        Text('🎵')
-          .fontSize(64)
-          .margin({ bottom: 16 })
-
-        Text('欢迎来到鸿蒙悦音')
-          .fontSize(22)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(COLORS.TEXT_PRIMARY)
-          .margin({ bottom: 8 })
-
-        Text('更多功能即将上线...')
-          .fontSize(14)
-          .fontColor(COLORS.TEXT_SECONDARY)
-      }
-      .width('100%')
-      .layoutWeight(1)
-      .justifyContent(FlexAlign.Center)
-      .alignItems(HorizontalAlign.Center)
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor(COLORS.BG_DARK)
+    })
   }
 
   // ==================== 动画过渡 ====================

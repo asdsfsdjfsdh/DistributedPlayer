@@ -122,8 +122,10 @@ export struct MainPage {
 
         Blank()
 
-        Text('◎')
-          .fontSize(20)
+        Image($rawfile('icon_search.svg'))
+          .width(22)
+          .height(22)
+          .fillColor('#FFFFFF')
           .onClick(() => {
             this.currentTab = 1
           })
@@ -133,8 +135,10 @@ export struct MainPage {
 
       // 内容占位
       Column() {
-        Text('🎵')
-          .fontSize(48)
+        Image($rawfile('icon_music.svg'))
+          .width(48)
+          .height(48)
+          .fillColor('#999999')
           .margin({ bottom: 12 })
 
         Text('发现音乐')
@@ -173,8 +177,10 @@ export struct MainPage {
       .padding({ left: 20, right: 20, top: 48, bottom: 12 })
 
       Column() {
-        Text('◎')
-          .fontSize(48)
+        Image($rawfile('icon_search.svg'))
+          .width(48)
+          .height(48)
+          .fillColor('#999999')
           .margin({ bottom: 12 })
 
         Text('搜索音乐')
@@ -213,8 +219,10 @@ export struct MainPage {
       .padding({ left: 20, right: 20, top: 48, bottom: 12 })
 
       Column() {
-        Text('✎')
-          .fontSize(48)
+        Image($rawfile('icon_edit.svg'))
+          .width(48)
+          .height(48)
+          .fillColor('#999999')
           .margin({ bottom: 12 })
 
         Text('音乐笔记')
@@ -264,9 +272,16 @@ export struct MainPage {
       Column() {
         // 头像占位
         Column() {
-          Text(this.nickname.length > 0 ? this.nickname.charAt(0).toUpperCase() : '◎')
-            .fontSize(28)
-            .fontColor('#FFFFFF')
+          if (this.nickname.length > 0) {
+            Text(this.nickname.charAt(0).toUpperCase())
+              .fontSize(28)
+              .fontColor('#FFFFFF')
+          } else {
+            Image($rawfile('icon_avatar.svg'))
+              .width(28)
+              .height(28)
+              .fillColor('#FFFFFF')
+          }
         }
         .width(64)
         .height(64)
