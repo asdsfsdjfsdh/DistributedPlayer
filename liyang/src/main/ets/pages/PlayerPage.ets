@@ -372,7 +372,8 @@ export struct PlayerPage {
 
           // 唱针
           Rect()
-            .width(2, height: 6)
+            .width(2)
+            .height(6)
             .radius(1)
             .fill('#999999')
             .position({ x: 122, y: 119 })
