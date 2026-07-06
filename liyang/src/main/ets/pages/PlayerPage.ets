@@ -1,14 +1,14 @@
 /**
- * PlayerPage — 全屏播放页（浅色主题 · 轻奢极简）
+ * PlayerPage — 全屏播放页（深色主题 · 网易云红风格）
  *
  * 布局（从上至下）：
- *   状态栏占位 44vp
+ *   状态栏占位
  *   导航栏：返回 + 标题居中 + 分享
- *   黑胶唱片区（点击 → 歌词覆盖层，歌词左滑 → 切回）
+ *   黑胶唱片区（放大封面 + 微红辉光，点击→歌词，左滑↩）
  *   歌曲信息区：歌名 + VIP + 爱心 + 评论 / 歌手 + 关注
- *   进度条：Slider + 时间 / 音质 / 总时长
- *   主播放控制：随机 | 上一曲 | 播放暂停 | 下一曲 | 列表
- *   底部辅助功能栏：4 图标均分
+ *   进度条：暗色轨道 + 网易红高亮
+ *   主播放控制：弱化辅键 + 红底播放钮为核心焦点
+ *   底部辅助功能栏
  */
 
 import { AudioService, AudioState } from '../service/AudioService'
@@ -20,17 +20,20 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 const DOMAIN = 0x000C
 const TAG = 'PlayerPage'
 
-const BG_PAGE = '#E9EDF1'
-const TEXT_PRIMARY = '#2C2C2C'
-const TEXT_SECONDARY = '#666666'
-const TEXT_TERTIARY = '#999999'
-const ICON_MAIN = '#5A5A5A'
-const PROGRESS_TRACK = '#D1D5DB'
-const PROGRESS_HIGHLIGHT = '#333333'
-const TAG_BG = '#E5E7EB'
-const VINYL_PLATE = '#1F1F1F'
-const VINYL_RING = '#C9CDD2'
-const TONEARM = '#B0B4BA'
+const BG_PAGE = '#0F0F0F'
+const TEXT_PRIMARY = '#E8E8E8'
+const TEXT_SECONDARY = '#999999'
+const TEXT_TERTIARY = '#666666'
+const ICON_MAIN = '#AAAAAA'
+const ICON_AUX = '#777777'
+const RED_ACCENT = '#C20C0C'
+const PROGRESS_TRACK = '#2E2E2E'
+const PROGRESS_HIGHLIGHT = '#C20C0C'
+const TAG_BG = '#222222'
+const VINYL_PLATE = '#1A1A1A'
+const VINYL_GROOVE = '#2A2A2A'
+const VINYL_RING = '#444444'
+const TONEARM = '#777777'
 
 @Component
 export struct PlayerPage {
@@ -227,6 +230,12 @@ export struct PlayerPage {
     Stack() {
       Column() {
         Stack({ alignContent: Alignment.Center }) {
+          // 辉光层 — 模糊红色圆盘衬托唱片
+          Circle({ width: 310, height: 310 })
+            .fill(RED_ACCENT)
+            .opacity(0.06)
+            .blur(24)
+
           // === 黑胶唱片主体 ===
           Stack({ alignContent: Alignment.Center }) {
             // 外圈金属边框
@@ -241,49 +250,48 @@ export struct PlayerPage {
             // 同心圆凹槽纹理
             Circle({ width: 256, height: 256 })
               .fill(Color.Transparent)
-              .stroke({ width: 0.5, color: '#3A3A3A' })
-            Circle({ width: 222, height: 222 })
+              .stroke({ width: 0.5, color: VINYL_GROOVE })
+            Circle({ width: 225, height: 225 })
               .fill(Color.Transparent)
-              .stroke({ width: 0.5, color: '#3A3A3A' })
-            Circle({ width: 188, height: 188 })
+              .stroke({ width: 0.5, color: VINYL_GROOVE })
+            Circle({ width: 195, height: 195 })
               .fill(Color.Transparent)
-              .stroke({ width: 0.5, color: '#3A3A3A' })
-            Circle({ width: 154, height: 154 })
+              .stroke({ width: 0.5, color: VINYL_GROOVE })
+            Circle({ width: 166, height: 166 })
               .fill(Color.Transparent)
-              .stroke({ width: 0.5, color: '#3A3A3A' })
-            Circle({ width: 122, height: 122 })
+              .stroke({ width: 0.5, color: VINYL_GROOVE })
+            Circle({ width: 146, height: 146 })
               .fill(Color.Transparent)
-              .stroke({ width: 0.5, color: '#3A3A3A' })
+              .stroke({ width: 0.5, color: VINYL_GROOVE })
 
             // 中心封面装饰环
-            Circle({ width: 90, height: 90 })
+            Circle({ width: 132, height: 132 })
               .fill(Color.Transparent)
-              .stroke({ width: 6, color: '#D4D4D4' })
+              .stroke({ width: 6, color: '#555555' })
 
-            // 中心专辑封面
+            // 中心专辑封面（放大为核心视觉锚点）
             if (this.coverPath.length > 0) {
               Image(this.coverPath)
-                .width(78)
-                .height(78)
-                .borderRadius(39)
+                .width(120)
+                .height(120)
+                .borderRadius(60)
                 .objectFit(ImageFit.Cover)
+                .shadow({ radius: 8, color: '#000000', offsetX: 0, offsetY: 2 })
             } else {
               Image($rawfile('icon_cover_placeholder.svg'))
-                .width(60)
-                .height(60)
+                .width(80)
+                .height(80)
                 .fillColor(TEXT_TERTIARY)
             }
           }
           .width(290)
           .height(290)
 
-          // === 唱臂组件（叠加在唱片右上） ===
-          // 唱臂底座
+          // === 唱臂组件 ===
           Circle({ width: 16, height: 16 })
             .fill(TONEARM)
             .position({ x: 292, y: 40 })
 
-          // 唱臂杆
           Rect()
             .width(3)
             .height(112)
@@ -292,12 +300,11 @@ export struct PlayerPage {
             .position({ x: 290, y: -42 })
             .rotate({ angle: -30, centerX: '50%', centerY: '100%' })
 
-          // 唱头
           Rect()
             .width(16)
             .height(6)
             .radius(1.5)
-            .fill('#9A9EA4')
+            .fill('#666666')
             .position({ x: 178, y: 58 })
             .rotate({ angle: -30 })
         }
@@ -345,7 +352,7 @@ export struct PlayerPage {
       }
     }
     .width('100%')
-    .padding({ top: 64 })
+    .padding({ top: 48 })
   }
 
   // ==================== 歌曲信息区 ====================
@@ -353,7 +360,6 @@ export struct PlayerPage {
   @Builder
   buildSongInfo() {
     Column() {
-      // 上行：歌名 + VIP + 爱心 + 评论
       Row() {
         Text(this.songTitle || '未知歌曲')
           .fontSize(18)
@@ -374,7 +380,7 @@ export struct PlayerPage {
         Blank()
 
         Button() {
-          Image($rawfile('icon_heart_outline.svg'))
+          Image($rawfile(this.isLiked ? 'icon_heart_filled.svg' : 'icon_heart_outline.svg'))
             .width(22)
             .height(22)
         }
@@ -399,7 +405,6 @@ export struct PlayerPage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
-      // 下行：歌手 + 关注
       Row() {
         Text(this.songArtist || '未知歌手')
           .fontSize(14)
@@ -414,13 +419,13 @@ export struct PlayerPage {
           .fontColor(TEXT_SECONDARY)
           .padding({ left: 10, right: 10, top: 2, bottom: 2 })
           .borderRadius(10)
-          .border({ width: 1, color: '#CCCCCC' })
+          .border({ width: 1, color: '#555555' })
       }
       .width('100%')
       .margin({ top: 10 })
     }
     .width('100%')
-    .padding({ left: 32, right: 32, top: 36 })
+    .padding({ left: 32, right: 32, top: 28 })
   }
 
   // ==================== 进度条区域 ====================
@@ -472,7 +477,7 @@ export struct PlayerPage {
       .margin({ top: 10 })
     }
     .width('100%')
-    .padding({ left: 32, right: 32, top: 24 })
+    .padding({ left: 32, right: 32, top: 20 })
   }
 
   // ==================== 主播放控制栏 ====================
@@ -481,14 +486,14 @@ export struct PlayerPage {
   buildMainControls() {
     Column() {
       Row() {
-        // 随机播放
+        // 随机播放（弱化）
         Button() {
           Image($rawfile('icon_shuffle.svg'))
-            .width(28)
-            .height(28)
+            .width(24)
+            .height(24)
         }
-        .width(36)
-        .height(36)
+        .width(32)
+        .height(32)
         .backgroundColor(Color.Transparent)
 
         Blank()
@@ -496,37 +501,38 @@ export struct PlayerPage {
         // 上一曲
         Button() {
           Image($rawfile('icon_previous.svg'))
-            .width(32)
-            .height(32)
+            .width(28)
+            .height(28)
             .fillColor(ICON_MAIN)
         }
-        .width(40)
-        .height(40)
+        .width(36)
+        .height(36)
         .backgroundColor(Color.Transparent)
         .onClick(() => {
           AudioService.playPrevious()
         })
 
-        Blank()
+        Blank(12)
 
-        // 播放 / 暂停
+        // 播放 / 暂停（核心焦点——红色大圆底）
         Button() {
           if (this.isPlaying) {
             Image($rawfile('icon_pause.svg'))
-              .width(32)
-              .height(32)
-              .fillColor(ICON_MAIN)
+              .width(28)
+              .height(28)
+              .fillColor('#FFFFFF')
           } else {
             Image($rawfile('icon_play.svg'))
-              .width(32)
-              .height(32)
-              .fillColor(ICON_MAIN)
+              .width(28)
+              .height(28)
+              .fillColor('#FFFFFF')
           }
         }
-        .width(48)
-        .height(48)
-        .borderRadius(24)
-        .backgroundColor('#DFE3E8')
+        .width(52)
+        .height(52)
+        .borderRadius(26)
+        .backgroundColor(RED_ACCENT)
+        .shadow({ radius: 12, color: RED_ACCENT, offsetX: 0, offsetY: 0 })
         .onClick(() => {
           if (AudioService.getState() === AudioState.PLAYING) {
             AudioService.pause()
@@ -535,17 +541,17 @@ export struct PlayerPage {
           }
         })
 
-        Blank()
+        Blank(12)
 
         // 下一曲
         Button() {
           Image($rawfile('icon_next.svg'))
-            .width(32)
-            .height(32)
+            .width(28)
+            .height(28)
             .fillColor(ICON_MAIN)
         }
-        .width(40)
-        .height(40)
+        .width(36)
+        .height(36)
         .backgroundColor(Color.Transparent)
         .onClick(() => {
           AudioService.playNext()
@@ -556,29 +562,28 @@ export struct PlayerPage {
         // 播放列表
         Button() {
           Image($rawfile('icon_playlist.svg'))
-            .width(28)
-            .height(28)
-            .fillColor(ICON_MAIN)
+            .width(24)
+            .height(24)
+            .fillColor(ICON_AUX)
         }
-        .width(36)
-        .height(36)
+        .width(32)
+        .height(32)
         .backgroundColor(Color.Transparent)
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
-      // 提示气泡
       Text('已切换至下一曲')
         .fontSize(12)
         .fontColor(TEXT_SECONDARY)
         .padding({ left: 12, right: 12, top: 6, bottom: 6 })
         .borderRadius(16)
         .backgroundColor(TAG_BG)
-        .opacity(0) // 默认隐藏，切歌时动画显示
+        .opacity(0)
         .margin({ top: 12 })
     }
     .width('100%')
-    .padding({ left: 32, right: 32, top: 28 })
+    .padding({ left: 32, right: 32, top: 24 })
   }
 
   // ==================== 底部辅助功能栏 ====================
@@ -598,7 +603,7 @@ export struct PlayerPage {
       Blank()
 
       Button() {
-        Image($rawfile('icon_heart_outline.svg'))
+        Image($rawfile(this.isLiked ? 'icon_heart_filled.svg' : 'icon_heart_outline.svg'))
           .width(24)
           .height(24)
       }
@@ -634,6 +639,6 @@ export struct PlayerPage {
       .backgroundColor(Color.Transparent)
     }
     .width('100%')
-    .padding({ left: 48, right: 48, top: 36 })
+    .padding({ left: 48, right: 48, top: 28 })
   }
 }
