@@ -1,16 +1,17 @@
 /**
- * PlayerPage — 全屏播放页
+ * PlayerPage — 全屏播放页（浅色主题 · 轻奢极简）
  *
- * 布局：
- *   顶部导航栏（返回 + 歌名/歌手）
- *   中部内容区（Tab 切换：封面 / 歌词）
- *   底部控制区（进度条 + PlayControlBar）
- *
- * 通过 NavPathStack pushPathByName('PlayerPage') 进入
- * 状态从 AudioService 单例获取，独立监听回调更新 UI
+ * 布局（从上至下）：
+ *   状态栏占位 44vp
+ *   导航栏：返回 + 标题居中 + 分享
+ *   黑胶唱片区（点击 → 歌词覆盖层，歌词左滑 → 切回）
+ *   歌曲信息区：歌名 + VIP + 爱心 + 评论 / 歌手 + 关注
+ *   进度条：Slider + 时间 / 音质 / 总时长
+ *   主播放控制：随机 | 上一曲 | 播放暂停 | 下一曲 | 列表
+ *   底部辅助功能栏：4 图标均分
  */
+
 import { AudioService, AudioState } from '../service/AudioService'
-import { PlayControlBar } from '../components/PlayControlBar'
 import { LyricsView, LyricsParser, LrcLine } from '../components/LyricsView'
 import { Song } from '../model/Song'
 import { fileIo } from '@kit.CoreFileKit'
@@ -19,48 +20,46 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 const DOMAIN = 0x000C
 const TAG = 'PlayerPage'
 
-const BG_DARK: string = '#1A1A1A'
-const TEXT_PRIMARY: string = '#FFFFFF'
-const TEXT_SECONDARY: string = '#B3B3B3'
-const RED_PRIMARY: string = '#EC4141'
-const BORDER_LIGHT: string = '#333333'
+const BG_PAGE = '#E9EDF1'
+const TEXT_PRIMARY = '#2C2C2C'
+const TEXT_SECONDARY = '#666666'
+const TEXT_TERTIARY = '#999999'
+const ICON_MAIN = '#5A5A5A'
+const PROGRESS_TRACK = '#D1D5DB'
+const PROGRESS_HIGHLIGHT = '#333333'
+const TAG_BG = '#E5E7EB'
+const VINYL_PLATE = '#1F1F1F'
+const VINYL_RING = '#C9CDD2'
+const TONEARM = '#B0B4BA'
 
 @Component
 export struct PlayerPage {
-  /** NavPathStack，由 navDestinationBuilder 传入，用于 pop 返回 */
   pathStack: NavPathStack = new NavPathStack()
+
   @State songTitle: string = ''
   @State songArtist: string = ''
-  @State songAlbum: string = ''
   @State isPlaying: boolean = false
   @State currentTime: number = 0
   @State duration: number = 0
-  @State currentView: number = 0          // 0=封面, 1=歌词
   @State isSeeking: boolean = false
+  @State showLyrics: boolean = false
+  @State isLiked: boolean = false
   @State lyricLines: LrcLine[] = []
-  @State coverRotation: number = 0
-  /** 封面图路径（为空时使用占位图） */
   @State coverPath: string = ''
 
-  /** 当前歌曲引用（用于歌词加载） */
   private currentSong: Song | null = null
-
-  /** AudioService 回调引用，用于 aboutToDisappear 时移除 */
   private stateHandler: ((state: AudioState) => void) | null = null
   private progressHandler: ((t: number, d: number) => void) | null = null
-  /** 旋转动画定时器 */
-  private rotationTimer: number = -1
 
   aboutToAppear(): void {
     hilog.info(DOMAIN, TAG, 'PlayerPage aboutToAppear')
     this.setupListeners()
-    this.loadCurrentSong()
+    this.syncFromCurrentState()
   }
 
   aboutToDisappear(): void {
     hilog.info(DOMAIN, TAG, 'PlayerPage aboutToDisappear')
     this.cleanupListeners()
-    this.stopCoverRotation()
   }
 
   private setupListeners(): void {
@@ -68,7 +67,9 @@ export struct PlayerPage {
       this.onAudioStateChange(state)
     }
     this.progressHandler = (t: number, d: number) => {
-      this.duration = d
+      if (d > 0) {
+        this.duration = d
+      }
       if (!this.isSeeking) {
         this.currentTime = t
       }
@@ -88,16 +89,23 @@ export struct PlayerPage {
     }
   }
 
+  private syncFromCurrentState(): void {
+    const state = AudioService.getState()
+    this.isPlaying = (state === AudioState.PLAYING)
+    const song = AudioService.getCurrentSong()
+    if (song !== null) {
+      this.currentSong = song
+      this.songTitle = song.title
+      this.songArtist = song.artist
+      this.coverPath = song.coverUrl
+      this.duration = AudioService.getDuration()
+      this.loadLyrics(song)
+    }
+  }
+
   private onAudioStateChange(state: AudioState): void {
     this.isPlaying = (state === AudioState.PLAYING)
-    if (state === AudioState.PLAYING) {
-      this.startCoverRotation()
-    } else if (state === AudioState.PAUSED || state === AudioState.STOPPED ||
-      state === AudioState.IDLE || state === AudioState.ERROR) {
-      this.stopCoverRotation()
-    } else if (state === AudioState.LOADING) {
-      this.stopCoverRotation()
-      this.coverRotation = 0
+    if (state === AudioState.LOADING) {
       this.loadCurrentSong()
     }
   }
@@ -105,16 +113,15 @@ export struct PlayerPage {
   private loadCurrentSong(): void {
     const song = AudioService.getCurrentSong()
     if (song === null) {
-      hilog.warn(DOMAIN, TAG, 'No current song')
       return
     }
     this.currentSong = song
     this.songTitle = song.title
     this.songArtist = song.artist
-    this.songAlbum = song.album
     this.coverPath = song.coverUrl
     this.duration = AudioService.getDuration()
     this.loadLyrics(song)
+    this.showLyrics = false
   }
 
   private loadLyrics(song: Song): void {
@@ -122,36 +129,14 @@ export struct PlayerPage {
     const lrcPath = lastDot > 0
       ? `${song.filePath.substring(0, lastDot)}.lrc`
       : `${song.filePath}.lrc`
-
     try {
       const content = fileIo.readTextSync(lrcPath)
       this.lyricLines = LyricsParser.parse(content)
-      hilog.info(DOMAIN, TAG, 'Loaded lyrics for %{public}s (%{public}d lines)', song.title, this.lyricLines.length)
+      hilog.info(DOMAIN, TAG, 'Lyrics loaded: %{public}d lines', this.lyricLines.length)
     } catch (err) {
-      hilog.info(DOMAIN, TAG, 'No lyrics file for %{public}s', song.title)
       this.lyricLines = []
     }
   }
-
-  // ==================== 封面旋转动画 ====================
-
-  private startCoverRotation(): void {
-    if (this.rotationTimer !== -1) {
-      return
-    }
-    this.rotationTimer = setInterval(() => {
-      this.coverRotation = (this.coverRotation + 1) % 360
-    }, 50)
-  }
-
-  private stopCoverRotation(): void {
-    if (this.rotationTimer !== -1) {
-      clearInterval(this.rotationTimer)
-      this.rotationTimer = -1
-    }
-  }
-
-  // ==================== 工具方法 ====================
 
   private formatTime(ms: number): string {
     if (ms <= 0 || isNaN(ms)) {
@@ -167,61 +152,42 @@ export struct PlayerPage {
 
   build() {
     Column() {
-      // ==================== 顶部导航栏 ====================
-      this.buildTopBar()
+      Row()
+        .width('100%')
+        .height(44)
 
-      // ==================== 中部内容区 ====================
-      Column() {
-        if (this.currentView === 0) {
-          this.buildCoverView()
-        } else {
-          this.buildLyricsView()
+      this.buildNavBar()
+
+      Scroll() {
+        Column() {
+          this.buildRecordArea()
+          this.buildSongInfo()
+          this.buildProgressBar()
+          this.buildMainControls()
+          this.buildBottomAuxBar()
         }
+        .width('100%')
+        .padding({ bottom: 24 })
       }
       .layoutWeight(1)
-      .width('100%')
-
-      // ==================== Tab 切换 ====================
-      this.buildTabSwitcher()
-
-      // ==================== 进度条 ====================
-      this.buildProgressBar()
-
-      // ==================== 播放控制按钮 ====================
-      PlayControlBar({
-        isPlaying: this.isPlaying,
-        onTogglePlay: () => {
-          if (AudioService.getState() === AudioState.PLAYING) {
-            AudioService.pause()
-          } else {
-            AudioService.play()
-          }
-        },
-        onPrevious: () => {
-          AudioService.playPrevious()
-        },
-        onNext: () => {
-          AudioService.playNext()
-        }
-      })
-      .margin({ bottom: 20 })
+      .scrollBar(BarState.Off)
+      .scrollable(ScrollDirection.Vertical)
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(BG_DARK)
+    .backgroundColor(BG_PAGE)
   }
 
-  // ==================== Builder ====================
+  // ==================== 导航栏 ====================
 
   @Builder
-  buildTopBar() {
+  buildNavBar() {
     Row() {
-      // 返回按钮
       Button() {
         Image($rawfile('icon_back.svg'))
-          .width(20)
-          .height(20)
-          .fillColor(TEXT_SECONDARY)
+          .width(24)
+          .height(24)
+          .fillColor(ICON_MAIN)
       }
       .width(36)
       .height(36)
@@ -232,116 +198,232 @@ export struct PlayerPage {
         }
       })
 
-      // 歌名 + 歌手
+      Text('歌曲')
+        .fontSize(16)
+        .fontColor(TEXT_PRIMARY)
+        .layoutWeight(1)
+        .textAlign(TextAlign.Center)
+
+      Button() {
+        Image($rawfile('icon_share.svg'))
+          .width(24)
+          .height(24)
+          .fillColor(ICON_MAIN)
+      }
+      .width(36)
+      .height(36)
+      .backgroundColor(Color.Transparent)
+    }
+    .width('100%')
+    .height(44)
+    .padding({ left: 16, right: 16 })
+    .alignItems(VerticalAlign.Center)
+  }
+
+  // ==================== 黑胶唱片 / 歌词 ====================
+
+  @Builder
+  buildRecordArea() {
+    Stack() {
       Column() {
+        Stack({ alignContent: Alignment.Center }) {
+          // === 黑胶唱片主体 ===
+          Stack({ alignContent: Alignment.Center }) {
+            // 外圈金属边框
+            Circle({ width: 290, height: 290 })
+              .fill(Color.Transparent)
+              .stroke({ width: 2, color: VINYL_RING })
+
+            // 黑色盘面
+            Circle({ width: 286, height: 286 })
+              .fill(VINYL_PLATE)
+
+            // 同心圆凹槽纹理
+            Circle({ width: 256, height: 256 })
+              .fill(Color.Transparent)
+              .stroke({ width: 0.5, color: '#3A3A3A' })
+            Circle({ width: 222, height: 222 })
+              .fill(Color.Transparent)
+              .stroke({ width: 0.5, color: '#3A3A3A' })
+            Circle({ width: 188, height: 188 })
+              .fill(Color.Transparent)
+              .stroke({ width: 0.5, color: '#3A3A3A' })
+            Circle({ width: 154, height: 154 })
+              .fill(Color.Transparent)
+              .stroke({ width: 0.5, color: '#3A3A3A' })
+            Circle({ width: 122, height: 122 })
+              .fill(Color.Transparent)
+              .stroke({ width: 0.5, color: '#3A3A3A' })
+
+            // 中心封面装饰环
+            Circle({ width: 90, height: 90 })
+              .fill(Color.Transparent)
+              .stroke({ width: 6, color: '#D4D4D4' })
+
+            // 中心专辑封面
+            if (this.coverPath.length > 0) {
+              Image(this.coverPath)
+                .width(78)
+                .height(78)
+                .borderRadius(39)
+                .objectFit(ImageFit.Cover)
+            } else {
+              Image($rawfile('icon_cover_placeholder.svg'))
+                .width(60)
+                .height(60)
+                .fillColor(TEXT_TERTIARY)
+            }
+          }
+          .width(290)
+          .height(290)
+
+          // === 唱臂组件（叠加在唱片右上） ===
+          // 唱臂底座
+          Circle({ width: 16, height: 16 })
+            .fill(TONEARM)
+            .position({ x: 292, y: 40 })
+
+          // 唱臂杆
+          Rect()
+            .width(3)
+            .height(112)
+            .radius(1.5)
+            .fill(TONEARM)
+            .position({ x: 290, y: -42 })
+            .rotate({ angle: -30, centerX: '50%', centerY: '100%' })
+
+          // 唱头
+          Rect()
+            .width(16)
+            .height(6)
+            .radius(1.5)
+            .fill('#9A9EA4')
+            .position({ x: 178, y: 58 })
+            .rotate({ angle: -30 })
+        }
+        .width('100%')
+        .height(330)
+        .onClick(() => {
+          if (this.lyricLines.length > 0) {
+            this.showLyrics = true
+          }
+        })
+      }
+      .width('100%')
+
+      // 歌词覆盖层
+      if (this.showLyrics) {
+        Column() {
+          Row() {
+            Text('歌词')
+              .fontSize(14)
+              .fontColor(TEXT_SECONDARY)
+            Blank()
+            Text('<  滑动返回')
+              .fontSize(12)
+              .fontColor(TEXT_TERTIARY)
+          }
+          .width('100%')
+          .padding({ left: 32, right: 32, top: 16, bottom: 8 })
+
+          LyricsView({
+            lyrics: this.lyricLines,
+            currentTime: this.currentTime
+          })
+        }
+        .width('100%')
+        .height(330)
+        .backgroundColor(BG_PAGE)
+        .gesture(
+          PanGesture({ direction: PanDirection.Horizontal, distance: 50 })
+            .onActionEnd((event: GestureEvent) => {
+              if (event.offsetX < -40) {
+                this.showLyrics = false
+              }
+            })
+        )
+      }
+    }
+    .width('100%')
+    .padding({ top: 64 })
+  }
+
+  // ==================== 歌曲信息区 ====================
+
+  @Builder
+  buildSongInfo() {
+    Column() {
+      // 上行：歌名 + VIP + 爱心 + 评论
+      Row() {
         Text(this.songTitle || '未知歌曲')
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
+          .fontSize(18)
+          .fontWeight(600)
           .fontColor(TEXT_PRIMARY)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
 
-        if (this.songArtist.length > 0 || this.songAlbum.length > 0) {
-          Text(this.songArtist + (this.songAlbum ? ' · ' + this.songAlbum : ''))
-            .fontSize(12)
-            .fontColor(TEXT_SECONDARY)
-            .margin({ top: 2 })
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Blank(8)
+
+        Text('VIP')
+          .fontSize(12)
+          .fontColor(TEXT_SECONDARY)
+          .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+          .borderRadius(4)
+          .backgroundColor(TAG_BG)
+
+        Blank()
+
+        Button() {
+          Image($rawfile('icon_heart_outline.svg'))
+            .width(22)
+            .height(22)
         }
-      }
-      .alignItems(HorizontalAlign.Center)
-      .layoutWeight(1)
-      .padding({ left: 12, right: 12 })
-    }
-    .width('100%')
-    .height(48)
-    .padding({ left: 8, right: 8 })
-    .alignItems(VerticalAlign.Center)
-  }
-
-  @Builder
-  buildCoverView() {
-    Column() {
-      // 封面图（带旋转动画）
-      if (this.coverPath.length > 0) {
-        Image(this.coverPath)
-          .width(280)
-          .height(280)
-          .borderRadius(24)
-          .rotate({ angle: this.coverRotation })
-          .objectFit(ImageFit.Cover)
-      } else {
-        Image($rawfile('icon_cover_placeholder.svg'))
-          .width(280)
-          .height(280)
-          .borderRadius(24)
-          .rotate({ angle: this.coverRotation })
-      }
-
-      Blank(24)
-
-      // 歌名
-      Text(this.songTitle || '未知歌曲')
-        .fontSize(22)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(TEXT_PRIMARY)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-      // 歌手
-      Text(this.songArtist || '未知歌手')
-        .fontSize(14)
-        .fontColor(TEXT_SECONDARY)
-        .margin({ top: 8 })
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-    }
-    .width('100%')
-    .height('100%')
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Center)
-  }
-
-  @Builder
-  buildLyricsView() {
-    LyricsView({
-      lyrics: this.lyricLines,
-      currentTime: this.currentTime
-    })
-  }
-
-  @Builder
-  buildTabSwitcher() {
-    Row() {
-      Text('封面')
-        .fontSize(14)
-        .fontColor(this.currentView === 0 ? RED_PRIMARY : TEXT_SECONDARY)
-        .fontWeight(this.currentView === 0 ? FontWeight.Bold : FontWeight.Normal)
-        .padding({ left: 16, right: 16, top: 6, bottom: 6 })
+        .width(28)
+        .height(28)
+        .backgroundColor(Color.Transparent)
         .onClick(() => {
-          this.currentView = 0
+          this.isLiked = !this.isLiked
         })
 
-      Divider()
-        .vertical(true)
-        .height(14)
-        .color(BORDER_LIGHT)
-        .margin({ left: 4, right: 4 })
+        Blank(8)
 
-      Text('歌词')
-        .fontSize(14)
-        .fontColor(this.currentView === 1 ? RED_PRIMARY : TEXT_SECONDARY)
-        .fontWeight(this.currentView === 1 ? FontWeight.Bold : FontWeight.Normal)
-        .padding({ left: 16, right: 16, top: 6, bottom: 6 })
-        .onClick(() => {
-          this.currentView = 1
-        })
+        Button() {
+          Image($rawfile('icon_comment_outline.svg'))
+            .width(22)
+            .height(22)
+        }
+        .width(28)
+        .height(28)
+        .backgroundColor(Color.Transparent)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      // 下行：歌手 + 关注
+      Row() {
+        Text(this.songArtist || '未知歌手')
+          .fontSize(14)
+          .fontColor(TEXT_SECONDARY)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+        Blank(10)
+
+        Text('关注')
+          .fontSize(12)
+          .fontColor(TEXT_SECONDARY)
+          .padding({ left: 10, right: 10, top: 2, bottom: 2 })
+          .borderRadius(10)
+          .border({ width: 1, color: '#CCCCCC' })
+      }
+      .width('100%')
+      .margin({ top: 10 })
     }
     .width('100%')
-    .padding({ bottom: 12 })
-    .justifyContent(FlexAlign.Center)
+    .padding({ left: 32, right: 32, top: 36 })
   }
+
+  // ==================== 进度条区域 ====================
 
   @Builder
   buildProgressBar() {
@@ -349,14 +431,15 @@ export struct PlayerPage {
       Slider({
         value: this.currentTime,
         min: 0,
-        max: this.duration > 0 ? this.duration : 100,
-        step: 1000,
+        max: this.duration > 0 ? this.duration : 1,
         style: SliderStyle.OutSet
       })
-        .width('90%')
-        .blockColor(RED_PRIMARY)
-        .trackColor('#444444')
-        .selectedColor(RED_PRIMARY)
+        .width('100%')
+        .trackThickness(2)
+        .blockSize({ width: 8, height: 8 })
+        .blockColor(PROGRESS_HIGHLIGHT)
+        .trackColor(PROGRESS_TRACK)
+        .selectedColor(PROGRESS_HIGHLIGHT)
         .onChange((value: number, mode: SliderChangeMode) => {
           if (mode === SliderChangeMode.Begin) {
             this.isSeeking = true
@@ -368,21 +451,189 @@ export struct PlayerPage {
           }
         })
 
-      // 时间标签
       Row() {
         Text(this.formatTime(this.currentTime))
           .fontSize(12)
-          .fontColor(TEXT_SECONDARY)
+          .fontColor(TEXT_TERTIARY)
+
+        Blank()
+
+        Text('标准')
+          .fontSize(13)
+          .fontColor(TEXT_TERTIARY)
 
         Blank()
 
         Text(this.formatTime(this.duration))
           .fontSize(12)
-          .fontColor(TEXT_SECONDARY)
+          .fontColor(TEXT_TERTIARY)
       }
-      .width('90%')
-      .margin({ top: 4, bottom: 16 })
+      .width('100%')
+      .margin({ top: 10 })
     }
     .width('100%')
+    .padding({ left: 32, right: 32, top: 24 })
+  }
+
+  // ==================== 主播放控制栏 ====================
+
+  @Builder
+  buildMainControls() {
+    Column() {
+      Row() {
+        // 随机播放
+        Button() {
+          Image($rawfile('icon_shuffle.svg'))
+            .width(28)
+            .height(28)
+        }
+        .width(36)
+        .height(36)
+        .backgroundColor(Color.Transparent)
+
+        Blank()
+
+        // 上一曲
+        Button() {
+          Image($rawfile('icon_previous.svg'))
+            .width(32)
+            .height(32)
+            .fillColor(ICON_MAIN)
+        }
+        .width(40)
+        .height(40)
+        .backgroundColor(Color.Transparent)
+        .onClick(() => {
+          AudioService.playPrevious()
+        })
+
+        Blank()
+
+        // 播放 / 暂停
+        Button() {
+          if (this.isPlaying) {
+            Image($rawfile('icon_pause.svg'))
+              .width(32)
+              .height(32)
+              .fillColor(ICON_MAIN)
+          } else {
+            Image($rawfile('icon_play.svg'))
+              .width(32)
+              .height(32)
+              .fillColor(ICON_MAIN)
+          }
+        }
+        .width(48)
+        .height(48)
+        .borderRadius(24)
+        .backgroundColor('#DFE3E8')
+        .onClick(() => {
+          if (AudioService.getState() === AudioState.PLAYING) {
+            AudioService.pause()
+          } else {
+            AudioService.play()
+          }
+        })
+
+        Blank()
+
+        // 下一曲
+        Button() {
+          Image($rawfile('icon_next.svg'))
+            .width(32)
+            .height(32)
+            .fillColor(ICON_MAIN)
+        }
+        .width(40)
+        .height(40)
+        .backgroundColor(Color.Transparent)
+        .onClick(() => {
+          AudioService.playNext()
+        })
+
+        Blank()
+
+        // 播放列表
+        Button() {
+          Image($rawfile('icon_playlist.svg'))
+            .width(28)
+            .height(28)
+            .fillColor(ICON_MAIN)
+        }
+        .width(36)
+        .height(36)
+        .backgroundColor(Color.Transparent)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      // 提示气泡
+      Text('已切换至下一曲')
+        .fontSize(12)
+        .fontColor(TEXT_SECONDARY)
+        .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+        .borderRadius(16)
+        .backgroundColor(TAG_BG)
+        .opacity(0) // 默认隐藏，切歌时动画显示
+        .margin({ top: 12 })
+    }
+    .width('100%')
+    .padding({ left: 32, right: 32, top: 28 })
+  }
+
+  // ==================== 底部辅助功能栏 ====================
+
+  @Builder
+  buildBottomAuxBar() {
+    Row() {
+      Button() {
+        Image($rawfile('icon_comment_outline.svg'))
+          .width(24)
+          .height(24)
+      }
+      .width(36)
+      .height(36)
+      .backgroundColor(Color.Transparent)
+
+      Blank()
+
+      Button() {
+        Image($rawfile('icon_heart_outline.svg'))
+          .width(24)
+          .height(24)
+      }
+      .width(36)
+      .height(36)
+      .backgroundColor(Color.Transparent)
+      .onClick(() => {
+        this.isLiked = !this.isLiked
+      })
+
+      Blank()
+
+      Button() {
+        Image($rawfile('icon_download.svg'))
+          .width(24)
+          .height(24)
+          .fillColor(ICON_MAIN)
+      }
+      .width(36)
+      .height(36)
+      .backgroundColor(Color.Transparent)
+
+      Blank()
+
+      Button() {
+        Image($rawfile('icon_share.svg'))
+          .width(24)
+          .height(24)
+          .fillColor(ICON_MAIN)
+      }
+      .width(36)
+      .height(36)
+      .backgroundColor(Color.Transparent)
+    }
+    .width('100%')
+    .padding({ left: 48, right: 48, top: 36 })
   }
 }

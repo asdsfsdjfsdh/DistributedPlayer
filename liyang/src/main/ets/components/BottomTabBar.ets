@@ -53,6 +53,6 @@ export struct BottomTabBar {
     }
     .width('100%')
     .height(56)
-    .backgroundColor('#1A1A1A')
+    .backgroundColor('#121212')
   }
 }

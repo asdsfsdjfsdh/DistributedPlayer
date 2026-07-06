@@ -15,6 +15,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 import { http } from '@kit.NetworkKit'
 import { fileIo } from '@kit.CoreFileKit'
 import { PlayerPage } from '../pages/PlayerPage'
+import { PlaylistPage } from '../pages/PlaylistPage'
 import { HomeData, FeatureCardData, RecommendSongData } from '../common/HomeData'
 import { UserProfileData, FunctionButtonData, PlaylistEntryData } from '../common/HomeData'
 import { TabNavBar } from '../components/TabNavBar'
@@ -87,7 +88,7 @@ export struct MainPage {
           })
         }
         .width('100%').height('100%')
-        .backgroundColor('#1A1A1A')
+        .backgroundColor('#121212')
 
         DrawerPanel({
           nickname: this.nickname,
@@ -96,7 +97,7 @@ export struct MainPage {
         })
       }
       .width('100%').height('100%')
-      .backgroundColor('#1A1A1A')
+      .backgroundColor('#121212')
       .alignContent(Alignment.Start)
     }
     .navDestination(this.navDestinationBuilder)
@@ -109,6 +110,14 @@ export struct MainPage {
     if (name === 'PlayerPage') {
       NavDestination() {
         PlayerPage({ pathStack: this.navPathStack })
+      }
+      .hideTitleBar(true)
+    } else if (name === 'PlaylistPage') {
+      NavDestination() {
+        PlaylistPage({
+          pathStack: this.navPathStack,
+          playlistId: (param as Record<string, number>)?.playlistId ?? 0
+        })
       }
       .hideTitleBar(true)
     }
@@ -135,7 +144,11 @@ export struct MainPage {
       recommendGroupHeight: this.recommendGroupHeight,
       recommendPageIndex: this.recommendPageIndex,
       onOpenDrawer: () => { this.openDrawer() },
-      onPageChange: (index: number) => { this.recommendPageIndex = index }
+      onPageChange: (index: number) => { this.recommendPageIndex = index },
+      onNavigateToPlaylist: (playlistId: number) => {
+        const param: Record<string, number> = { 'playlistId': playlistId }
+        this.navPathStack.pushPathByName('PlaylistPage', param)
+      }
     })
   }
 
@@ -157,7 +170,7 @@ export struct MainPage {
         .scrollable(ScrollDirection.Vertical).scrollBar(BarState.Off)
         .layoutWeight(1).width('100%')
       }
-      .width('100%').height('100%').backgroundColor('#1A1A1A')
+      .width('100%').height('100%').backgroundColor('#121212')
 
       TabNavBar({
         title: '搜索',
@@ -186,7 +199,7 @@ export struct MainPage {
         .scrollable(ScrollDirection.Vertical).scrollBar(BarState.Off)
         .layoutWeight(1).width('100%')
       }
-      .width('100%').height('100%').backgroundColor('#1A1A1A')
+      .width('100%').height('100%').backgroundColor('#121212')
 
       TabNavBar({
         title: '笔记',

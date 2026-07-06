@@ -1,14 +1,7 @@
 /**
- * MiniPlayerBar — 底部音乐控制条
+ * MiniPlayerBar — 底部悬浮播放控制栏
  *
- * 状态机驱动：
- *   EMPTY   — 暂无歌曲（无历史记录），显示占位
- *   PAUSED  — 暂停中（有历史记录，显示上次歌曲），显示播放图标
- *   PLAYING — 播放中，显示暂停图标
- *
- * 通过直接监听 AudioService 回调更新 @State，不依赖 @Observed / @ObjectLink。
- * 水平布局：圆形唱片占位 + 歌名(加粗) + 歌手(小字) + 播放键 + 歌单键
- * 所有图标使用 SVG 资源，通过 fillColor 动态着色
+ * 深灰半透明毛玻璃背景 + 顶部进度条 + 圆形封面 + 单行歌名-歌手 + 播放键 + 列表键
  */
 import { AudioService, AudioState } from '../service/AudioService'
 import { AuthService } from '../service/AuthService'
@@ -18,9 +11,6 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 const DOMAIN = 0x0006
 const TAG = 'MiniPlayerBar'
 
-/**
- * 播放栏状态枚举
- */
 export enum PlayerBarState {
   EMPTY = 0,
   PAUSED = 1,
@@ -32,16 +22,23 @@ export struct MiniPlayerBar {
   @State barState: PlayerBarState = PlayerBarState.EMPTY
   @State songName: string = ''
   @State artistName: string = ''
-  /** 点击歌曲信息区域（非按钮）跳转播放页 */
+  @State currentTime: number = 0
+  @State duration: number = 0
   onBarClick: () => void = () => {}
 
   private stateHandler: ((state: AudioState) => void) | null = null
+  private progressHandler: ((currentTime: number, duration: number) => void) | null = null
 
   aboutToAppear(): void {
     this.stateHandler = (state: AudioState) => {
       this.onAudioStateChange(state)
     }
+    this.progressHandler = (currentTime: number, duration: number) => {
+      this.currentTime = currentTime
+      this.duration = duration
+    }
     AudioService.addStateListener(this.stateHandler)
+    AudioService.addProgressListener(this.progressHandler)
     this.loadLastPlayHistory()
 
     const currentState = AudioService.getState()
@@ -54,6 +51,10 @@ export struct MiniPlayerBar {
     if (this.stateHandler !== null) {
       AudioService.removeStateListener(this.stateHandler)
       this.stateHandler = null
+    }
+    if (this.progressHandler !== null) {
+      AudioService.removeProgressListener(this.progressHandler)
+      this.progressHandler = null
     }
   }
 
@@ -96,7 +97,6 @@ export struct MiniPlayerBar {
       if (userData === null) {
         return
       }
-
       const last = await DatabaseService.getLastPlayHistory(userData.userId)
       if (last !== null) {
         const song = await DatabaseService.getSongById(last.songId)
@@ -104,7 +104,6 @@ export struct MiniPlayerBar {
           this.songName = song.title
           this.artistName = song.artist
           this.barState = PlayerBarState.PAUSED
-          hilog.info(DOMAIN, TAG, 'Restored last play: %{public}s', song.title)
         }
       }
     } catch (err) {
@@ -121,105 +120,116 @@ export struct MiniPlayerBar {
     }
   }
 
-  build() {
-    Row() {
-      // 左侧：圆形唱片占位 + 歌名歌手（整体可点击进入播放页）
-      Row() {
-        // 圆形唱片占位
-        Column() {
-          Column()
-            .width(20)
-            .height(20)
-            .borderRadius(10)
-            .backgroundColor(
-              this.barState === PlayerBarState.EMPTY ? '#444444' :
-              this.barState === PlayerBarState.PLAYING ? '#EC4141' : '#666666'
-            )
-        }
-        .width(36)
-        .height(36)
-        .borderRadius(18)
-        .border({ width: 1.5, color: '#555555' })
-        .backgroundColor('#2A2A2A')
-        .justifyContent(FlexAlign.Center)
-        .alignItems(HorizontalAlign.Center)
-        .clip(true)
+  private getProgressPercent(): number {
+    if (this.duration <= 0) {
+      return 0
+    }
+    return Math.min(100, (this.currentTime / this.duration) * 100)
+  }
 
-        // 歌名 + 歌手（垂直排列）
-        Column() {
-          Text(this.barState === PlayerBarState.EMPTY ? '暂无歌曲' : this.songName)
+  build() {
+    Stack({ alignContent: Alignment.Top }) {
+      Column() {
+        // 主体内容
+        Row() {
+          // 左侧：圆形封面
+          Column() {
+            Column()
+              .width(16)
+              .height(16)
+              .borderRadius(8)
+              .backgroundColor(
+                this.barState === PlayerBarState.EMPTY ? '#444444' :
+                this.barState === PlayerBarState.PLAYING ? '#EC4141' : '#666666'
+              )
+          }
+          .width(40)
+          .height(40)
+          .borderRadius(20)
+          .border({ width: 1, color: '#555555' })
+          .backgroundColor('#2A2A2A')
+          .justifyContent(FlexAlign.Center)
+          .alignItems(HorizontalAlign.Center)
+          .clip(true)
+
+          // 中间：单行 歌名 - 歌手
+          Text(this.barState === PlayerBarState.EMPTY
+            ? '暂无歌曲'
+            : this.songName + (this.artistName.length > 0 ? ' - ' + this.artistName : ''))
             .fontSize(14)
-            .fontWeight(FontWeight.Bold)
             .fontColor(this.barState === PlayerBarState.EMPTY ? '#999999' : '#FFFFFF')
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .width('100%')
+            .layoutWeight(1)
+            .margin({ left: 10 })
+            .onClick(() => {
+              if (this.barState !== PlayerBarState.EMPTY) {
+                this.onBarClick()
+              }
+            })
 
-          if (this.barState !== PlayerBarState.EMPTY) {
-            Text(this.artistName)
-              .fontSize(12)
-              .fontColor('#B3B3B3')
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .width('100%')
-              .margin({ top: 2 })
-          }
-        }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-        .margin({ left: 12 })
-      }
-      .layoutWeight(1)
-      .height('100%')
-      .alignItems(VerticalAlign.Center)
-      .onClick(() => {
-        if (this.barState !== PlayerBarState.EMPTY) {
-          this.onBarClick()
-        }
-      })
+          // 右侧：描边播放键 + 列表图标
+          Row() {
+            // 播放/暂停键 — 白色描边圆
+            Button() {
+              if (this.barState === PlayerBarState.PLAYING) {
+                Image($rawfile('icon_pause.svg'))
+                  .width(14)
+                  .height(14)
+                  .fillColor('#FFFFFF')
+              } else {
+                Image($rawfile('icon_play.svg'))
+                  .width(14)
+                  .height(14)
+                  .fillColor(this.barState === PlayerBarState.EMPTY ? '#666666' : '#FFFFFF')
+              }
+            }
+            .width(28)
+            .height(28)
+            .borderRadius(14)
+            .border({ width: 1.5, color: this.barState === PlayerBarState.EMPTY ? '#444444' : '#FFFFFF' })
+            .backgroundColor(Color.Transparent)
+            .enabled(this.barState !== PlayerBarState.EMPTY)
+            .onClick(() => {
+              this.togglePlay()
+            })
+            .margin({ right: 16 })
 
-      // 右侧按钮区
-      Row() {
-        // 播放/暂停键
-        Button() {
-          if (this.barState === PlayerBarState.PLAYING) {
-            Image($rawfile('icon_pause.svg'))
-              .width(20)
-              .height(20)
-              .fillColor('#FFFFFF')
-          } else {
-            Image($rawfile('icon_play.svg'))
+            // 播放列表图标 — 线性无背景
+            Image($rawfile('icon_playlist.svg'))
               .width(22)
               .height(22)
-              .fillColor(this.barState === PlayerBarState.EMPTY ? '#666666' : '#FFFFFF')
+              .fillColor('#FFFFFF')
           }
+          .alignItems(VerticalAlign.Center)
         }
-        .width(36)
-        .height(36)
-        .borderRadius(18)
-        .backgroundColor(this.barState === PlayerBarState.EMPTY ? '#333333' : '#EC4141')
-        .enabled(this.barState !== PlayerBarState.EMPTY)
-        .onClick(() => {
-          this.togglePlay()
-        })
-
-        // 歌单键
-        Button() {
-          Image($rawfile('icon_playlist.svg'))
-            .width(20)
-            .height(20)
-            .fillColor('#999999')
-        }
-        .width(36)
-        .height(36)
-        .borderRadius(18)
-        .backgroundColor('#2A2A2A')
-        .border({ width: 1, color: '#555555' })
+        .width('100%')
+        .height(56)
+        .padding({ left: 12, right: 16 })
+        .alignItems(VerticalAlign.Center)
       }
-      .margin({ right: 12 })
+      .width('100%')
+      .height('100%')
+
+      // 顶部进度条 — 1.5vp 极细
+      Row() {
+        Column()
+          .width(`${this.getProgressPercent()}%`)
+          .height(1.5)
+          .backgroundColor('#EC4141')
+
+        Column()
+          .layoutWeight(1)
+          .height(1.5)
+          .backgroundColor('#2A2A2A')
+      }
+      .width('100%')
+      .height(1.5)
     }
     .width('100%')
     .height(56)
-    .backgroundColor('#252525')
+    .backgroundColor('#121212')
+    .opacity(0.92)
+    .border({ width: { top: 0.5 }, color: '#2A2A2A' })
   }
 }

@@ -318,10 +318,16 @@ backend/
 - [x] UserController（`/api/user/profile` GET/PUT，需 JWT 认证）
 
 ### 第三阶段：核心业务 API
-- [ ] SongController（歌曲CRUD、搜索、歌词）
-- [ ] PlaylistController（歌单CRUD、添加/移除歌曲）
-- [ ] FavoriteController（收藏/取消收藏）
-- [ ] HistoryController（播放历史记录/查询）
+- [x] SongController（歌曲列表分页+搜索、详情、歌词）
+- [x] PlaylistController（歌单CRUD、添加/移除歌曲、归属校验）
+- [x] FavoriteController（收藏/取消收藏，幂等处理）
+- [x] HistoryController（播放历史记录/分页查询）
+- [x] 实体类：Song / Playlist / PlaylistSong / Favorite / PlayHistory
+- [x] Mapper：SongMapper / PlaylistMapper / PlaylistSongMapper / FavoriteMapper / PlayHistoryMapper
+- [x] Service：SongService / PlaylistService / FavoriteService / HistoryService
+- [x] DTO：CreatePlaylistRequest / RecordHistoryRequest
+- [x] ResultCode 新增业务错误码（2001-2006）
+- [x] SecurityConfig 放行 GET /api/songs（未登录可浏览歌曲）
 
 ### 第四阶段：后台管理页面
 - [ ] 管理员登录页 + 认证

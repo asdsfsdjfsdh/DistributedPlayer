@@ -50,7 +50,7 @@ export struct ProfileTab {
         .layoutWeight(1)
       }
       .width('100%').height('100%')
-      .backgroundColor('#1A1A1A')
+      .backgroundColor('#121212')
 
       TabNavBar({
         title: '+ 添加状态',

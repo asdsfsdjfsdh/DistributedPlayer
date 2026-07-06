@@ -18,6 +18,7 @@ export struct HomeTab {
   @Prop recommendPageIndex: number = 0
   onOpenDrawer: () => void = () => {}
   onPageChange: (index: number) => void = () => {}
+  onNavigateToPlaylist: (playlistId: number) => void = () => {}
 
   build() {
     Stack({ alignContent: Alignment.Top }) {
@@ -37,7 +38,7 @@ export struct HomeTab {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor('#1A1A1A')
+      .backgroundColor('#121212')
 
       TabNavBar({
         title: '鸿蒙悦音',
@@ -56,7 +57,7 @@ export struct HomeTab {
         Text('推荐')
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#FFFFFF')
+          .fontColor($r('sys.color.comp_background_list_card'))
       }
       .width('100%')
       .padding({ left: 20, right: 20 })
@@ -71,7 +72,22 @@ export struct HomeTab {
               bgColor: card.bgColor,
               icon: card.icon,
               onCardClick: () => {
-                promptAction.showToast({ message: card.title + '（即将上线）' })
+                const playlistMap: Record<string, number> = {
+                  '每日推荐': 0,
+                  '新歌推荐': 2,
+                  '排行榜': 1,
+                  '歌单广场': 1
+                }
+                const plId = playlistMap[card.title]
+                if (plId !== undefined) {
+                  this.onNavigateToPlaylist(plId)
+                } else {
+                  try {
+                    promptAction.showToast({ message: card.title + '（即将上线）' })
+                  } catch (error) {
+                    // TODO: Implement error handling.
+                  }
+                }
               }
             })
             .margin({ right: index < this.featureCards.length - 1 ? 12 : 0 })
@@ -93,7 +109,7 @@ export struct HomeTab {
         Text('根据你的喜好推荐')
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#FFFFFF')
+          .fontColor($r('sys.color.comp_background_list_card'))
 
         Blank()
 
@@ -121,7 +137,11 @@ export struct HomeTab {
                   artist: song.artist,
                   coverColor: song.coverColor,
                   onItemClick: () => {
-                    promptAction.showToast({ message: '播放: ' + song.title })
+                    try {
+                      promptAction.showToast({ message: '播放: ' + song.title })
+                    } catch (error) {
+                      // TODO: Implement error handling.
+                    }
                   }
                 })
                 if (songIndex < group.length - 1) {

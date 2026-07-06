@@ -83,7 +83,7 @@ export struct DrawerPanel {
     }
     .width('73%')
     .height('100%')
-    .backgroundColor('#1A1A1A')
+    .backgroundColor('#121212')
     .borderRadius({ topRight: 16, bottomRight: 16 })
     .translate({ x: this.open ? 0 : '-100%' })
     .hitTestBehavior(this.open ? HitTestMode.Default : HitTestMode.None)
@@ -111,19 +111,8 @@ export struct DrawerPanel {
         Text(this.nickname || '诸葛道生')
           .fontSize(16).fontColor('#FFFFFF')
           .margin({ left: 12 })
-        Image($rawfile('icon_search.svg'))
-          .width(8).height(8).fillColor('#FFFFFF')
-          .margin({ left: 4 })
       }
 
-      Blank()
-
-      Row() {
-        Image($rawfile('icon_music.svg')).width(22).height(22).fillColor('#B3B3B3')
-        Image($rawfile('icon_music.svg')).width(22).height(22).fillColor('#B3B3B3').margin({ left: 16 })
-        Image($rawfile('icon_search.svg')).width(22).height(22).fillColor('#B3B3B3').margin({ left: 16 })
-        Image($rawfile('icon_search.svg')).width(22).height(22).fillColor('#B3B3B3').margin({ left: 16 })
-      }
     }
     .width('100%')
     .height(65)

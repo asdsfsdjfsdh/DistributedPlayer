@@ -3,6 +3,7 @@ import { fileIo } from '@kit.CoreFileKit'
 import { BusinessError } from '@kit.BasicServicesKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { Song } from '../model/Song'
+import { AppConfig } from '../common/AppConfig'
 
 const DOMAIN = 0x000A
 const TAG = 'AudioService'
@@ -184,11 +185,25 @@ export class AudioService {
         AudioService.bindAVPlayerEvents()
       }
 
-      const file = fileIo.openSync(song.filePath)
-      AudioService.avPlayer.fdSrc = { fd: file.fd }
+      AudioService.duration = song.duration
+
+      if (song.source === 1 && song.filePath.startsWith('http')) {
+        // 在线播放：URL 流式
+        hilog.info(DOMAIN, TAG, 'Streaming URL: %{public}s', song.filePath)
+        AudioService.avPlayer.url = song.filePath
+        await AudioService.waitForState('initialized')
+      } else {
+        // 本地播放：fdSrc
+        const file = fileIo.openSync(song.filePath)
+        AudioService.avPlayer.fdSrc = { fd: file.fd }
+        await AudioService.waitForState('initialized')
+      }
       await AudioService.avPlayer.prepare()
 
-      AudioService.duration = AudioService.avPlayer.duration
+      const rawDur = AudioService.avPlayer.duration
+      if (rawDur > 0) {
+        AudioService.duration = rawDur
+      }
       AudioService.setState(AudioState.READY)
       await AudioService.avPlayer.play()
       AudioService.setState(AudioState.PLAYING)
@@ -232,8 +247,30 @@ export class AudioService {
     })
 
     AudioService.avPlayer.on('timeUpdate', (time: number) => {
-      AudioService.currentTime = Math.floor(time * 1000)
+      let timeMs: number
+      if (time > 86400) {
+        timeMs = Math.floor(time)
+      } else if (AudioService.duration > 0 && time * 1000 <= AudioService.duration + 2000) {
+        timeMs = Math.floor(time * 1000)
+      } else {
+        timeMs = Math.floor(time)
+      }
+      AudioService.currentTime = timeMs
+      if (AudioService.duration <= 0 && AudioService.avPlayer !== null) {
+        const rawDur = AudioService.avPlayer.duration
+        if (rawDur > 0) {
+          AudioService.duration = rawDur
+        }
+      }
       AudioService.notifyProgressListeners(AudioService.currentTime, AudioService.duration)
+    })
+
+    AudioService.avPlayer.on('durationUpdate', (duration: number) => {
+      hilog.info(DOMAIN, TAG, 'durationUpdate: %{public}d ms', duration)
+      if (duration > 0) {
+        AudioService.duration = duration
+        AudioService.notifyProgressListeners(AudioService.currentTime, AudioService.duration)
+      }
     })
 
     AudioService.avPlayer.on('error', (err: BusinessError) => {
@@ -247,6 +284,23 @@ export class AudioService {
     }
     AudioService.audioState = newState
     AudioService.notifyStateListeners(newState)
+  }
+
+  private static waitForState(targetState: string): Promise<void> {
+    return new Promise<void>((resolve, _) => {
+      const player = AudioService.avPlayer
+      if (player === null) {
+        resolve()
+        return
+      }
+      const handler = (state: string) => {
+        if (state === targetState) {
+          player.off('stateChange', handler)
+          resolve()
+        }
+      }
+      player.on('stateChange', handler)
+    })
   }
 
   static async release(): Promise<void> {

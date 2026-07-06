@@ -42,7 +42,7 @@ export class AppConfig {
 
   /** 后端 API 基础地址 */
   static get apiBaseUrl(): string {
-    return AppConfig._config?.apiBaseUrl ?? 'http://192.168.100.100:8080'
+    return AppConfig._config?.apiBaseUrl ?? 'http://10.118.193.84:8088'
   }
 
   /** 网络请求连接超时（毫秒） */

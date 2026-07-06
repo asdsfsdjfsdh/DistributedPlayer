@@ -2,7 +2,7 @@
  * TabNavBar — 通用 Tab 导航栏
  *
  * ☰ 左 · title 居中 · 🔍 ⋯ 右
- * transparent=true 时沉浸透明（我的页面），否则 #1A1A1A 不透明底。
+ * transparent=true 时沉浸透明（我的页面），否则 #121212 不透明底。
  */
 @Component
 export struct TabNavBar {
@@ -63,7 +63,7 @@ export struct TabNavBar {
     .width('100%')
     .height(44)
     .padding({ left: 20, right: 20, top: this.topPadding })
-    .backgroundColor(this.transparent ? Color.Transparent : '#1A1A1A')
+    .backgroundColor(this.transparent ? Color.Transparent : '#121212')
     .alignItems(VerticalAlign.Center)
   }
 }

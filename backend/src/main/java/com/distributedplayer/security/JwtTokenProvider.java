@@ -68,6 +68,9 @@ public class JwtTokenProvider {
         try {
             parseToken(token);
             return true;
+        } catch (ExpiredJwtException e) {
+            log.info("JWT Token 已过期（正常现象，无需处理）");
+            return false;
         } catch (JwtException | IllegalArgumentException e) {
             log.warn("JWT Token 验证失败: {}", e.getMessage());
             return false;

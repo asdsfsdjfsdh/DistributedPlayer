@@ -96,7 +96,7 @@ export struct LyricsView {
             Text(line.text)
               .fontSize(this.isCurrentLine(index) ? 18 : 14)
               .fontWeight(this.isCurrentLine(index) ? FontWeight.Bold : FontWeight.Normal)
-              .fontColor(this.isCurrentLine(index) ? '#EC4141' : '#B3B3B3')
+              .fontColor(this.isCurrentLine(index) ? '#2C2C2C' : '#999999')
               .textAlign(TextAlign.Center)
               .width('100%')
               .padding({ top: 8, bottom: 8, left: 24, right: 24 })

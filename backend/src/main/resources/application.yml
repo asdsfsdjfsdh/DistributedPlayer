@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: 8088
 
 spring:
   application:
@@ -15,6 +15,7 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+    validate-on-migrate: false  # TODO: remove after V3 applied
 
 # MyBatis-Plus
 mybatis-plus:
@@ -27,13 +28,17 @@ mybatis-plus:
 # JWT
 jwt:
   secret: ZGlzdHJpYnV0ZWRQbGF5ZXJTZWNyZXRLZXlGb3JKV1RTaWduaW5nMjAyNCEh
-  expiration: 86400000
+  expiration: 604800000
 
 # Knife4j
 knife4j:
   enable: true
   setting:
     language: zh_cn
+
+# 音频文件目录（可配置为绝对路径）
+audio:
+  base-dir: ./audio
 
 springdoc:
   swagger-ui:

@@ -19,7 +19,19 @@ public enum ResultCode {
     ACCOUNT_DISABLED(1004, "账号已被封禁"),
     EMAIL_ALREADY_REGISTERED(1005, "该邮箱已注册"),
     TOKEN_INVALID(1006, "Token无效或已过期"),
-    HUAWEI_AUTH_FAILED(1007, "华为授权失败");
+    HUAWEI_AUTH_FAILED(1007, "华为授权失败"),
+
+    // 歌曲相关
+    SONG_NOT_FOUND(2001, "歌曲不存在"),
+
+    // 歌单相关
+    PLAYLIST_NOT_FOUND(2002, "歌单不存在"),
+    PLAYLIST_DENIED(2003, "无权操作该歌单"),
+    SONG_ALREADY_IN_PLAYLIST(2004, "歌曲已在歌单中"),
+    PLAYLIST_SONG_NOT_FOUND(2005, "歌单中无此歌曲"),
+
+    // 收藏相关
+    FAVORITE_NOT_FOUND(2006, "收藏记录不存在");
 
     private final int code;
     private final String message;
