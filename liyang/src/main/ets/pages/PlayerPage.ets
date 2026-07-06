@@ -49,10 +49,12 @@ export struct PlayerPage {
   @State isLiked: boolean = false
   @State lyricLines: LrcLine[] = []
   @State coverPath: string = ''
+  @State discRotation: number = 0
 
   private currentSong: Song | null = null
   private stateHandler: ((state: AudioState) => void) | null = null
   private progressHandler: ((t: number, d: number) => void) | null = null
+  private rotationTimer: number = -1
 
   aboutToAppear(): void {
     hilog.info(DOMAIN, TAG, 'PlayerPage aboutToAppear')
@@ -63,6 +65,7 @@ export struct PlayerPage {
   aboutToDisappear(): void {
     hilog.info(DOMAIN, TAG, 'PlayerPage aboutToDisappear')
     this.cleanupListeners()
+    this.stopDiscRotation()
   }
 
   private setupListeners(): void {
@@ -95,6 +98,9 @@ export struct PlayerPage {
   private syncFromCurrentState(): void {
     const state = AudioService.getState()
     this.isPlaying = (state === AudioState.PLAYING)
+    if (this.isPlaying) {
+      this.startDiscRotation()
+    }
     const song = AudioService.getCurrentSong()
     if (song !== null) {
       this.currentSong = song
@@ -108,6 +114,13 @@ export struct PlayerPage {
 
   private onAudioStateChange(state: AudioState): void {
     this.isPlaying = (state === AudioState.PLAYING)
+    if (state === AudioState.PLAYING) {
+      this.startDiscRotation()
+    } else if (state === AudioState.PAUSED || state === AudioState.STOPPED ||
+      state === AudioState.COMPLETED || state === AudioState.IDLE ||
+      state === AudioState.ERROR) {
+      this.stopDiscRotation()
+    }
     if (state === AudioState.LOADING) {
       this.loadCurrentSong()
     }
@@ -125,6 +138,22 @@ export struct PlayerPage {
     this.duration = AudioService.getDuration()
     this.loadLyrics(song)
     this.showLyrics = false
+  }
+
+  private startDiscRotation(): void {
+    if (this.rotationTimer !== -1) {
+      return
+    }
+    this.rotationTimer = setInterval(() => {
+      this.discRotation = (this.discRotation + 0.6) % 360
+    }, 16)
+  }
+
+  private stopDiscRotation(): void {
+    if (this.rotationTimer !== -1) {
+      clearInterval(this.rotationTimer)
+      this.rotationTimer = -1
+    }
   }
 
   private loadLyrics(song: Song): void {
@@ -236,7 +265,7 @@ export struct PlayerPage {
             .opacity(0.06)
             .blur(24)
 
-          // === 黑胶唱片主体 ===
+          // === 黑胶唱片主体（旋转） ===
           Stack({ alignContent: Alignment.Center }) {
             // 外圈金属边框
             Circle({ width: 290, height: 290 })
@@ -269,7 +298,7 @@ export struct PlayerPage {
               .fill(Color.Transparent)
               .stroke({ width: 6, color: '#555555' })
 
-            // 中心专辑封面（放大为核心视觉锚点）
+            // 中心专辑封面
             if (this.coverPath.length > 0) {
               Image(this.coverPath)
                 .width(120)
@@ -286,27 +315,68 @@ export struct PlayerPage {
           }
           .width(290)
           .height(290)
+          .rotate({ angle: this.discRotation })
 
-          // === 唱臂组件 ===
-          Circle({ width: 16, height: 16 })
-            .fill(TONEARM)
-            .position({ x: 292, y: 40 })
+          // === 唱臂组件（精制） ===
+          // 配重锤
+          Circle({ width: 18, height: 18 })
+            .fill('#4A4A4A')
+            .stroke({ width: 1, color: '#555555' })
+            .position({ x: 312, y: 46 })
 
+          // 配重连杆
           Rect()
-            .width(3)
-            .height(112)
-            .radius(1.5)
-            .fill(TONEARM)
-            .position({ x: 290, y: -42 })
-            .rotate({ angle: -30, centerX: '50%', centerY: '100%' })
-
-          Rect()
-            .width(16)
-            .height(6)
-            .radius(1.5)
+            .width(10)
+            .height(4)
+            .radius(2)
             .fill('#666666')
-            .position({ x: 178, y: 58 })
-            .rotate({ angle: -30 })
+            .position({ x: 296, y: 53 })
+
+          // 底座外圈
+          Circle({ width: 22, height: 22 })
+            .fill('#5A5A5A')
+            .stroke({ width: 1.5, color: '#444444' })
+            .position({ x: 283, y: 36 })
+
+          // 底座内芯
+          Circle({ width: 10, height: 10 })
+            .fill('#3A3A3A')
+            .position({ x: 287, y: 40 })
+
+          // 唱臂管 — 粗壮金属杆，从底座向左下延伸
+          Rect()
+            .width(155)
+            .height(5)
+            .radius(2.5)
+            .fill('#7A7A7A')
+            .position({ x: 138, y: 42 })
+            .rotate({ angle: 38, centerX: '98%', centerY: '50%' })
+
+          // 唱臂管高光 — 细线模拟金属反光
+          Rect()
+            .width(150)
+            .height(1)
+            .radius(0.5)
+            .fill('#999999')
+            .position({ x: 140, y: 43 })
+            .rotate({ angle: 38, centerX: '98%', centerY: '50%' })
+
+          // 唱头壳
+          Rect()
+            .width(20)
+            .height(9)
+            .radius(2)
+            .fill('#6A6A6A')
+            .position({ x: 126, y: 112 })
+            .rotate({ angle: 38 })
+
+          // 唱针
+          Rect()
+            .width(2, height: 6)
+            .radius(1)
+            .fill('#999999')
+            .position({ x: 122, y: 119 })
+            .rotate({ angle: 38 })
         }
         .width('100%')
         .height(330)
