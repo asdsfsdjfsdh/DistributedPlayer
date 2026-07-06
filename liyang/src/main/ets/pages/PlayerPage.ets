@@ -20,14 +20,14 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 const DOMAIN = 0x000C
 const TAG = 'PlayerPage'
 
-const BG_PAGE = '#0F0F0F'
+const BG_PAGE = '#0B0808'
 const TEXT_PRIMARY = '#E8E8E8'
 const TEXT_SECONDARY = '#999999'
 const TEXT_TERTIARY = '#666666'
 const ICON_MAIN = '#AAAAAA'
 const ICON_AUX = '#777777'
 const RED_ACCENT = '#C20C0C'
-const PROGRESS_TRACK = '#2E2E2E'
+const PROGRESS_TRACK = '#222222'
 const PROGRESS_HIGHLIGHT = '#C20C0C'
 const TAG_BG = '#222222'
 const VINYL_PLATE = '#1A1A1A'
@@ -232,7 +232,8 @@ export struct PlayerPage {
 
       Text('歌曲')
         .fontSize(16)
-        .fontColor(TEXT_PRIMARY)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#F0F0F0')
         .layoutWeight(1)
         .textAlign(TextAlign.Center)
 
@@ -250,6 +251,7 @@ export struct PlayerPage {
     .height(44)
     .padding({ left: 16, right: 16 })
     .alignItems(VerticalAlign.Center)
+    .backgroundColor('#100C0C')
   }
 
   // ==================== 黑胶唱片 / 歌词 ====================
@@ -276,27 +278,56 @@ export struct PlayerPage {
             Circle({ width: 286, height: 286 })
               .fill(VINYL_PLATE)
 
-            // 同心圆凹槽纹理
+            // 密度凹槽纹理 — 增加圈数以模拟真实唱片
+            Circle({ width: 272, height: 272 })
+              .fill(Color.Transparent)
+              .stroke({ width: 0.5, color: VINYL_GROOVE })
             Circle({ width: 256, height: 256 })
+              .fill(Color.Transparent)
+              .stroke({ width: 0.5, color: VINYL_GROOVE })
+            Circle({ width: 241, height: 241 })
               .fill(Color.Transparent)
               .stroke({ width: 0.5, color: VINYL_GROOVE })
             Circle({ width: 225, height: 225 })
               .fill(Color.Transparent)
               .stroke({ width: 0.5, color: VINYL_GROOVE })
+            Circle({ width: 210, height: 210 })
+              .fill(Color.Transparent)
+              .stroke({ width: 0.5, color: VINYL_GROOVE })
             Circle({ width: 195, height: 195 })
               .fill(Color.Transparent)
               .stroke({ width: 0.5, color: VINYL_GROOVE })
+            Circle({ width: 180, height: 180 })
+              .fill(Color.Transparent)
+              .stroke({ width: 0.5, color: VINYL_GROOVE })
             Circle({ width: 166, height: 166 })
+              .fill(Color.Transparent)
+              .stroke({ width: 0.5, color: VINYL_GROOVE })
+            Circle({ width: 155, height: 155 })
               .fill(Color.Transparent)
               .stroke({ width: 0.5, color: VINYL_GROOVE })
             Circle({ width: 146, height: 146 })
               .fill(Color.Transparent)
               .stroke({ width: 0.5, color: VINYL_GROOVE })
 
-            // 中心封面装饰环
+            // 下半部红色环境光反射 — 模拟光源照射唱片
+            Circle({ width: 286, height: 286 })
+              .fill(RED_ACCENT)
+              .opacity(0.04)
+              .offset({ y: 40 })
+
+            // 中心封面红色光晕
+            Circle({ width: 142, height: 142 })
+              .fill(RED_ACCENT)
+              .opacity(0.12)
+              .blur(8)
+              .offset({ y: 24 })
+
+            // 中心封面装饰环 — 网易红描边
             Circle({ width: 132, height: 132 })
               .fill(Color.Transparent)
-              .stroke({ width: 6, color: '#555555' })
+              .stroke({ width: 2, color: RED_ACCENT })
+              .opacity(0.7)
 
             // 中心专辑封面
             if (this.coverPath.length > 0) {
@@ -305,7 +336,7 @@ export struct PlayerPage {
                 .height(120)
                 .borderRadius(60)
                 .objectFit(ImageFit.Cover)
-                .shadow({ radius: 8, color: '#000000', offsetX: 0, offsetY: 2 })
+                .shadow({ radius: 10, color: '#000000', offsetX: 0, offsetY: 3 })
             } else {
               Image($rawfile('icon_cover_placeholder.svg'))
                 .width(80)
@@ -560,11 +591,11 @@ export struct PlayerPage {
         // 随机播放（弱化）
         Button() {
           Image($rawfile('icon_shuffle.svg'))
-            .width(24)
-            .height(24)
+            .width(22)
+            .height(22)
         }
-        .width(32)
-        .height(32)
+        .width(28)
+        .height(28)
         .backgroundColor(Color.Transparent)
 
         Blank()
@@ -572,38 +603,38 @@ export struct PlayerPage {
         // 上一曲
         Button() {
           Image($rawfile('icon_previous.svg'))
-            .width(28)
-            .height(28)
+            .width(26)
+            .height(26)
             .fillColor(ICON_MAIN)
         }
-        .width(36)
-        .height(36)
+        .width(32)
+        .height(32)
         .backgroundColor(Color.Transparent)
         .onClick(() => {
           AudioService.playPrevious()
         })
 
-        Blank(12)
+        Blank(16)
 
         // 播放 / 暂停（核心焦点——红色大圆底）
         Button() {
           if (this.isPlaying) {
             Image($rawfile('icon_pause.svg'))
-              .width(28)
-              .height(28)
+              .width(30)
+              .height(30)
               .fillColor('#FFFFFF')
           } else {
             Image($rawfile('icon_play.svg'))
-              .width(28)
-              .height(28)
+              .width(30)
+              .height(30)
               .fillColor('#FFFFFF')
           }
         }
-        .width(52)
-        .height(52)
-        .borderRadius(26)
+        .width(56)
+        .height(56)
+        .borderRadius(28)
         .backgroundColor(RED_ACCENT)
-        .shadow({ radius: 12, color: RED_ACCENT, offsetX: 0, offsetY: 0 })
+        .shadow({ radius: 16, color: RED_ACCENT, offsetX: 0, offsetY: 0 })
         .onClick(() => {
           if (AudioService.getState() === AudioState.PLAYING) {
             AudioService.pause()
@@ -612,17 +643,17 @@ export struct PlayerPage {
           }
         })
 
-        Blank(12)
+        Blank(16)
 
         // 下一曲
         Button() {
           Image($rawfile('icon_next.svg'))
-            .width(28)
-            .height(28)
+            .width(26)
+            .height(26)
             .fillColor(ICON_MAIN)
         }
-        .width(36)
-        .height(36)
+        .width(32)
+        .height(32)
         .backgroundColor(Color.Transparent)
         .onClick(() => {
           AudioService.playNext()
@@ -633,12 +664,12 @@ export struct PlayerPage {
         // 播放列表
         Button() {
           Image($rawfile('icon_playlist.svg'))
-            .width(24)
-            .height(24)
+            .width(22)
+            .height(22)
             .fillColor(ICON_AUX)
         }
-        .width(32)
-        .height(32)
+        .width(28)
+        .height(28)
         .backgroundColor(Color.Transparent)
       }
       .width('100%')
