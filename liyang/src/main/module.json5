@@ -12,8 +12,24 @@
     "installationFree": false,
     "requestPermissions": [
       {
+        "name": "ohos.permission.INTERNET",
+        "reason": "$string:permission_internet_reason",
+        "usedScene": {
+          "abilities": ["LiyangAbility"],
+          "when": "always"
+        }
+      },
+      {
         "name": "ohos.permission.DISTRIBUTED_DATASYNC",
         "reason": "$string:permission_distributed_data_reason",
+        "usedScene": {
+          "abilities": ["LiyangAbility"],
+          "when": "inuse"
+        }
+      },
+      {
+        "name": "ohos.permission.READ_MEDIA",
+        "reason": "$string:permission_read_media_reason",
         "usedScene": {
           "abilities": ["LiyangAbility"],
           "when": "inuse"

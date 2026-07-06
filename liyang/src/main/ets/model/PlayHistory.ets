@@ -1,3 +1,5 @@
+import { relationalStore } from '@kit.ArkData'
+
 /**
  * 播放历史数据契约（只读）
  */
@@ -60,18 +62,18 @@ export class PlayHistory implements PlayHistoryData {
   }
 
   /** 从数据库结果集行构造实例 */
-  static fromResultSet(row: Record<string, Object>): PlayHistory {
+  static fromResultSet(row: relationalStore.ValuesBucket): PlayHistory {
     const history = new PlayHistory()
-    history.id = (row['id'] as number) ?? 0
-    history.userId = (row['user_id'] as number) ?? 0
+    history.id = Number(row['id']) || 0
+    history.userId = Number(row['user_id']) || 0
     history.songId = (row['song_id'] as string) ?? ''
-    history.playTime = (row['play_time'] as number) ?? 0
-    history.progress = (row['progress'] as number) ?? 0
+    history.playTime = Number(row['play_time']) || 0
+    history.progress = Number(row['progress']) || 0
     return history
   }
 
   /** 序列化为数据库写入格式 */
-  toValuesBucket(): Record<string, Object> {
+  toValuesBucket(): relationalStore.ValuesBucket {
     return {
       'user_id': this._userId,
       'song_id': this._songId,

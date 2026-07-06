@@ -1,4 +1,5 @@
 import { AuthService } from '../service/AuthService'
+import { DatabaseService } from '../service/DatabaseService'
 import { promptAction } from '@kit.ArkUI'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { LoginDialog } from '../components/LoginDialog'
@@ -618,6 +619,11 @@ struct Index {
   // ==================== 业务逻辑 ====================
 
   private async checkLoginStatus(): Promise<void> {
+    try {
+      await DatabaseService.init(getContext(this))
+    } catch (err) {
+      hilog.error(DOMAIN, TAG, '数据库初始化失败: %{public}s', (err as Error).message)
+    }
     try {
       const authData = await AuthService.restoreLogin()
       if (authData !== null) {

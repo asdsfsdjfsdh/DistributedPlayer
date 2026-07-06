@@ -1,3 +1,5 @@
+import { relationalStore } from '@kit.ArkData'
+
 /**
  * 歌曲数据契约（只读）
  */
@@ -88,22 +90,22 @@ export class Song implements SongData {
   }
 
   /** 从数据库结果集行构造实例 */
-  static fromResultSet(row: Record<string, Object>): Song {
+  static fromResultSet(row: relationalStore.ValuesBucket): Song {
     const song = new Song()
     song.id = (row['id'] as string) ?? ''
     song.title = (row['title'] as string) ?? ''
     song.artist = (row['artist'] as string) ?? ''
     song.album = (row['album'] as string) ?? ''
-    song.duration = (row['duration'] as number) ?? 0
+    song.duration = Number(row['duration']) || 0
     song.filePath = (row['file_path'] as string) ?? ''
     song.coverUrl = (row['cover_url'] as string) ?? ''
-    song.source = (row['source'] as number) ?? 0
-    song.scanTime = (row['scan_time'] as number) ?? 0
+    song.source = Number(row['source']) || 0
+    song.scanTime = Number(row['scan_time']) || 0
     return song
   }
 
   /** 序列化为数据库写入格式 */
-  toValuesBucket(): Record<string, Object> {
+  toValuesBucket(): relationalStore.ValuesBucket {
     return {
       'id': this._id,
       'title': this._title,

@@ -15,6 +15,14 @@
     {
       "name": "permission_distributed_data_reason",
       "value": "用于同步您的歌单和收藏数据到云端，实现多设备数据共享"
+    },
+    {
+      "name": "permission_internet_reason",
+      "value": "用于访问网络获取在线音乐资源"
+    },
+    {
+      "name": "permission_read_media_reason",
+      "value": "用于扫描和播放本地音频文件"
     }
   ]
 }

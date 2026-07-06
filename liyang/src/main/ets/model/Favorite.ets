@@ -1,3 +1,5 @@
+import { relationalStore } from '@kit.ArkData'
+
 /**
  * 收藏数据契约（只读）
  */
@@ -46,16 +48,16 @@ export class Favorite implements FavoriteData {
   }
 
   /** 从数据库结果集行构造实例 */
-  static fromResultSet(row: Record<string, Object>): Favorite {
+  static fromResultSet(row: relationalStore.ValuesBucket): Favorite {
     const fav = new Favorite()
-    fav.userId = (row['user_id'] as number) ?? 0
+    fav.userId = Number(row['user_id']) || 0
     fav.songId = (row['song_id'] as string) ?? ''
-    fav.favoriteTime = (row['favorite_time'] as number) ?? 0
+    fav.favoriteTime = Number(row['favorite_time']) || 0
     return fav
   }
 
   /** 序列化为数据库写入格式 */
-  toValuesBucket(): Record<string, Object> {
+  toValuesBucket(): relationalStore.ValuesBucket {
     return {
       'user_id': this._userId,
       'song_id': this._songId,
