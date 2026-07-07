@@ -102,12 +102,17 @@ export class AudioService {
   // ==================== Playback Control ====================
 
   static async playSong(song: Song): Promise<void> {
-    // 已是当前曲目且正在加载 → 等加载完成, 不重复启动 (F3)
     const cur = AudioService.getCurrentSong()
+    // 同一个歌正在加载 → 等完成 (F3)
+    if (cur !== null && cur.id === song.id && AudioService.audioState === AudioState.LOADING) {
+      return
+    }
+    // 不同歌但前一个 loadAndPlay 卡死了 → 强释放锁, 允许重新加载
+    if (cur === null || cur.id !== song.id) {
+      AudioService.isLoading = false
+    }
+    // 已是当前曲目 → 继续播放
     if (cur !== null && cur.id === song.id) {
-      if (AudioService.audioState === AudioState.LOADING) {
-        return
-      }
       if (AudioService.audioState === AudioState.PLAYING) {
         return
       }
@@ -124,11 +129,17 @@ export class AudioService {
   static async setPlaylist(songs: Song[], startIndex: number): Promise<void> {
     const targetIdx = Math.max(0, Math.min(startIndex, songs.length - 1))
     const cur = AudioService.getCurrentSong()
-    // 同一歌单 + 同一首歌 → 继续播放或等加载完成, 避免重置 (F3)
+    // 同一个歌正在加载 → 等完成 (F3)
+    if (cur !== null && targetIdx < songs.length && songs[targetIdx].id === cur.id
+      && AudioService.audioState === AudioState.LOADING) {
+      return
+    }
+    // 不同歌但前一个 loadAndPlay 卡死了 → 强释放锁
+    if (cur === null || songs[targetIdx].id !== cur.id) {
+      AudioService.isLoading = false
+    }
+    // 同一歌单 + 同一首歌 → 继续播放
     if (cur !== null && targetIdx < songs.length && songs[targetIdx].id === cur.id) {
-      if (AudioService.audioState === AudioState.LOADING) {
-        return
-      }
       if (AudioService.audioState === AudioState.PLAYING) {
         return
       }
@@ -387,11 +398,26 @@ export class AudioService {
         resolve()
         return
       }
+      let resolved = false
+      // 30s 超时 — 防止 waitForState 永久挂起导致 isLoading 锁死
+      const timer = setTimeout(() => {
+        if (!resolved) {
+          resolved = true
+          reject(new Error(`waitForState timeout waiting for ${targetState}`))
+        }
+      }, 30000)
+
       const handler = (state: string) => {
+        if (resolved) {
+          return
+        }
         if (state === targetState) {
+          resolved = true
+          clearTimeout(timer)
           resolve()
         } else if (state === 'error') {
-          // AVPlayer 进入 error → 不挂起, 抛出异常让上层 capture 走重试/切歌逻辑
+          resolved = true
+          clearTimeout(timer)
           reject(new Error('AVPlayer entered error state'))
         }
       }
