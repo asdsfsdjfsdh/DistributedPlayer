@@ -124,6 +124,11 @@ liyang/src/main/ets/
 - [ ] 搜索功能（本地过滤 + 在线搜索）
 - [ ] 播放历史记录
 - [ ] UserProfilePage 个人中心编辑
+- [x] **缓存机制** — 封面磁盘缓存（CachedImage 组件，覆盖播放页/歌单详情/搜索页/头像）
+- [x] **缓存机制** — 在线音频影子下载 + 二播本地命中（AudioCacheService + Range 分块）
+- [x] **缓存机制** — 歌词加载入口统一（LyricsCacheService, 后端 /lyrics 联调待 Phase E2）
+- [x] **缓存机制** — 缓存管理 UI（DrawerPanel「清理缓存」入口, 文件大小显示与一键清理）
+- [x] **缓存机制** — 后端 /api/songs/{id}/meta 元数据接口（SongMetaVO + 歌词端点语义修正）
 
 ### 第四阶段：鸿蒙特色 P2
 - [ ] 分布式流转（设备发现 + continuationManager）

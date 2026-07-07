@@ -328,6 +328,8 @@ backend/
 - [x] DTO：CreatePlaylistRequest / RecordHistoryRequest
 - [x] ResultCode 新增业务错误码（2001-2006）
 - [x] SecurityConfig 放行 GET /api/songs（未登录可浏览歌曲）
+- [x] **缓存支持** — SongController 新增 GET /api/songs/{id}/meta 元数据查询接口（SongMetaVO + SongService.getMeta）
+- [x] **缓存支持** — /lyrics 端点语义修正为返回 LRC 文本内容（兼容本地文件读取与远端 URL 占位）
 
 ### 第四阶段：后台管理页面
 - [ ] 管理员登录页 + 认证
