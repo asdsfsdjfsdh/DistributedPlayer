@@ -102,9 +102,12 @@ export class AudioService {
   // ==================== Playback Control ====================
 
   static async playSong(song: Song): Promise<void> {
-    // 已是当前曲目 → 继续播放, 避免重置进度
+    // 已是当前曲目且正在加载 → 等加载完成, 不重复启动 (F3)
     const cur = AudioService.getCurrentSong()
     if (cur !== null && cur.id === song.id) {
+      if (AudioService.audioState === AudioState.LOADING) {
+        return
+      }
       if (AudioService.audioState === AudioState.PLAYING) {
         return
       }
@@ -120,9 +123,12 @@ export class AudioService {
 
   static async setPlaylist(songs: Song[], startIndex: number): Promise<void> {
     const targetIdx = Math.max(0, Math.min(startIndex, songs.length - 1))
-    // 同一歌单 + 同一首歌 → 继续播放, 避免重置
     const cur = AudioService.getCurrentSong()
+    // 同一歌单 + 同一首歌 → 继续播放或等加载完成, 避免重置 (F3)
     if (cur !== null && targetIdx < songs.length && songs[targetIdx].id === cur.id) {
+      if (AudioService.audioState === AudioState.LOADING) {
+        return
+      }
       if (AudioService.audioState === AudioState.PLAYING) {
         return
       }
@@ -198,7 +204,16 @@ export class AudioService {
 
   // ==================== Internal ====================
 
+  private static isLoading: boolean = false
+
   private static async loadAndPlay(): Promise<void> {
+    // 前一个 loadAndPlay 还在跑, 防止并发抢夺 AVPlayer (F2)
+    if (AudioService.isLoading) {
+      hilog.warn(DOMAIN, TAG, 'loadAndPlay skipped: already in progress')
+      return
+    }
+    AudioService.isLoading = true
+    try {
     const song = AudioService.getCurrentSong()
     if (song === null) {
       AudioService.setState(AudioState.ERROR)
@@ -281,8 +296,14 @@ export class AudioService {
       AudioService.setState(AudioState.ERROR)
       if (AudioService.hasNext()) {
         AudioService.currentIndex++
+        // 递归调用前释放锁, loadAndPlay() 内部会重新获取
+        AudioService.isLoading = false
         await AudioService.loadAndPlay()
+        return  // 不走到 finally 避免重复设 false (already done)
       }
+    }
+    } finally {
+      AudioService.isLoading = false
     }
   }
 
@@ -360,7 +381,7 @@ export class AudioService {
   }
 
   private static waitForState(targetState: string): Promise<void> {
-    return new Promise<void>((resolve, _) => {
+    return new Promise<void>((resolve, reject) => {
       const player = AudioService.avPlayer
       if (player === null) {
         resolve()
@@ -368,9 +389,10 @@ export class AudioService {
       }
       const handler = (state: string) => {
         if (state === targetState) {
-          // 不调 off() — ArkTS AVPlayer 的 off('stateChange', handler)
-          // 在某些实现中会误删所有监听器, 导致 bindAVPlayerEvents 永久回调丢失
           resolve()
+        } else if (state === 'error') {
+          // AVPlayer 进入 error → 不挂起, 抛出异常让上层 capture 走重试/切歌逻辑
+          reject(new Error('AVPlayer entered error state'))
         }
       }
       player.on('stateChange', handler)
