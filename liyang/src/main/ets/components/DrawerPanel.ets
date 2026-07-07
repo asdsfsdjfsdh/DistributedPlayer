@@ -2,7 +2,15 @@
  * DrawerPanel — 左侧滑出式抽屉侧边栏
  *
  * 73% 屏宽，右侧 16vp 圆角，含：用户栏 / VIP卡 / 活动横幅 / 功能列表 / 底部按钮
+ * 其中功能列表第三组含「清理缓存」入口, 异步刷新缓存大小显示, 点击确认后清空。
  */
+import { CacheService } from '../service/CacheService'
+import { promptAction } from '@kit.ArkUI'
+import { hilog } from '@kit.PerformanceAnalysisKit'
+
+const DOMAIN_DP = 0x0010
+const TAG_DP = 'DrawerPanel'
+
 interface DrawerFunctionItem {
   icon: Resource
   label: string
@@ -19,6 +27,8 @@ export struct DrawerPanel {
   @Prop nickname: string = ''
   @Prop open: boolean = false
   onClose: () => void = () => {}
+
+  @State cacheSizeText: string = '0 KB'
 
   private drawerGroups: DrawerGroup[] = [
     {
@@ -41,9 +51,88 @@ export struct DrawerPanel {
         { icon: $rawfile('icon_music.svg'), label: '云村有票' },
         { icon: $rawfile('icon_music.svg'), label: '云推歌' },
         { icon: $rawfile('icon_music.svg'), label: '我的客服' },
+        { icon: $rawfile('icon_trash.svg'), label: '清理缓存', subtext: '' },
       ]
     }
   ]
+
+  aboutToAppear(): void {
+    this.refreshCacheSize()
+  }
+
+  /** 异步拉取缓存大小, 展示为 "1.2 GB" / "45 MB" / "0 KB" */
+  private async refreshCacheSize(): Promise<void> {
+    try {
+      const bytes = await CacheService.getCacheSize()
+      this.cacheSizeText = DrawerPanel.formatSize(bytes)
+      // 同步 subtext 显示到「清理缓存」条目
+      // (drawerGroups 是 private 字段, 可直接修改)
+      const grp = this.drawerGroups[2]
+      if (grp) {
+        const item = grp.items[grp.items.length - 1]
+        if (item && item.label === '清理缓存') {
+          item.subtext = this.cacheSizeText
+        }
+      }
+    } catch (err) {
+      hilog.warn(DOMAIN_DP, TAG_DP, '读取缓存大小失败: %{public}s', (err as Error).message)
+    }
+  }
+
+  /** 字节数 → 人类可读字符串 */
+  private static formatSize(bytes: number): string {
+    if (bytes <= 0) return '0 KB'
+    const GB = 1024 * 1024 * 1024
+    const MB = 1024 * 1024
+    const KB = 1024
+    if (bytes >= GB) return (bytes / GB).toFixed(2) + ' GB'
+    if (bytes >= MB) return (bytes / MB).toFixed(1) + ' MB'
+    return Math.max(1, Math.ceil(bytes / KB)) + ' KB'
+  }
+
+  /** 确认对话框 → 清空全部缓存 → toast + 刷新大小 */
+  private async onClearCacheClick(): Promise<void> {
+    try {
+      promptAction.showDialog({
+        title: '清理缓存',
+        message: `确认清理 ${this.cacheSizeText} 缓存？\n已下载的离线歌曲与封面也将删除。`,
+        buttons: [
+          { text: '取消', color: '#999999' },
+          { text: '确认清理', color: '#C20C0C' }
+        ]
+      }, (err, result) => {
+        if (err) {
+          hilog.warn(DOMAIN_DP, TAG_DP, 'dialog err: %{public}s', (err as Error).message)
+          return
+        }
+        if (result && result.index === 1) {
+          // 用户确认
+          this.doClearCache()
+        }
+      })
+    } catch (err) {
+      hilog.warn(DOMAIN_DP, TAG_DP, 'showDialog 失败: %{public}s', (err as Error).message)
+    }
+  }
+
+  private async doClearCache(): Promise<void> {
+    try {
+      await CacheService.clearAll()
+      try {
+        promptAction.showToast({ message: '缓存已清理' })
+      } catch (err) {
+        // 忽略 toast 异常
+      }
+      await this.refreshCacheSize()
+    } catch (err) {
+      hilog.error(DOMAIN_DP, TAG_DP, '清理缓存失败: %{public}s', (err as Error).message)
+      try {
+        promptAction.showToast({ message: '清理失败' })
+      } catch (err2) {
+        // 忽略
+      }
+    }
+  }
 
   build() {
     Row() {
@@ -230,6 +319,11 @@ export struct DrawerPanel {
           .width('100%').height(52)
           .padding({ left: 16, right: 16 })
           .alignItems(VerticalAlign.Center)
+          .onClick(() => {
+            if (item.label === '清理缓存') {
+              this.onClearCacheClick()
+            }
+          })
         })
       })
     }
