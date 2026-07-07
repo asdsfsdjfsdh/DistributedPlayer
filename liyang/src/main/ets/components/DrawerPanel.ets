@@ -28,6 +28,7 @@ export struct DrawerPanel {
   @Prop open: boolean = false
   onClose: () => void = () => {}
   onNavigateToFavorites: () => void = () => {}
+  onLogout: () => void = () => {}
 
   @State cacheSizeText: string = '0 KB'
 
@@ -354,15 +355,18 @@ export struct DrawerPanel {
       .onClick(() => this.onClose())
 
       Row() {
-        Image($rawfile('icon_grid.svg')).width(20).height(20).fillColor('#FFFFFF')
-        Text('更多').fontSize(15).fontColor('#FFFFFF').margin({ left: 8 })
+        Image($rawfile('icon_exit.svg')).width(20).height(20).fillColor('#EC4141')
+        Text('退出登录').fontSize(15).fontColor('#EC4141').margin({ left: 8 })
       }
       .layoutWeight(1).height(48).borderRadius(12)
       .backgroundColor('#2E2E2E')
       .justifyContent(FlexAlign.Center)
       .alignItems(VerticalAlign.Center)
       .margin({ left: 6 })
-      .onClick(() => this.onClose())
+      .onClick(() => {
+        this.onClose()
+        this.onLogout()
+      })
     }
     .width('100%')
     .padding({ left: 16, right: 16, bottom: 24 })

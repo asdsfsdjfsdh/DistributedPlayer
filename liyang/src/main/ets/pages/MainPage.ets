@@ -96,7 +96,8 @@ export struct MainPage {
           nickname: this.nickname,
           open: this.drawerOpen,
           onClose: () => { this.closeDrawer() },
-          onNavigateToFavorites: () => { this.navPathStack.pushPathByName('FavoritesPage', '') }
+          onNavigateToFavorites: () => { this.navPathStack.pushPathByName('FavoritesPage', '') },
+          onLogout: () => { this.onLogout() }
         })
       }
       .width('100%').height('100%')
