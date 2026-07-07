@@ -85,7 +85,8 @@ export struct CachedImage {
 
   build() {
     if (this.localPath.length > 0) {
-      Image(this.localPath)
+      // ArkUI Image 加载沙箱文件必须用 file:// 前缀, 绝对路径直接传会被当作 asset 导致 GetAsset failed
+      Image('file://' + this.localPath)
         .width(this.imgWidth)
         .height(this.imgHeight)
         .borderRadius(this.imgRadius)
