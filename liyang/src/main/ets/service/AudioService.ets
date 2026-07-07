@@ -240,8 +240,6 @@ export class AudioService {
         await AudioService.waitForState('initialized')
       }
       await AudioService.avPlayer.prepare()
-      // prepare() 返回后 AVPlayer 内部状态可能还未过渡到 prepared, 需等待回调
-      await AudioService.waitForState('prepared')
 
       const rawDur = AudioService.avPlayer.duration
       if (rawDur > 0) {
@@ -338,7 +336,8 @@ export class AudioService {
       }
       const handler = (state: string) => {
         if (state === targetState) {
-          player.off('stateChange', handler)
+          // 不调 off() — ArkTS AVPlayer 的 off('stateChange', handler)
+          // 在某些实现中会误删所有监听器, 导致 bindAVPlayerEvents 永久回调丢失
           resolve()
         }
       }
