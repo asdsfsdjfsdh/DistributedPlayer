@@ -13,3 +13,6 @@
 **/.test
 /.appanalyzer
 /.codegenie
+
+# 后端封面缓存（运行时生成）
+backend/audio/covers/
