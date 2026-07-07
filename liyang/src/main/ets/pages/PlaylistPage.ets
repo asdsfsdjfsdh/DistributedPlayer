@@ -6,6 +6,7 @@
  */
 import { PlaylistSongItem } from '../components/PlaylistSongItem'
 import { MiniPlayerBar } from '../components/MiniPlayerBar'
+import { CachedImage } from '../components/CachedImage'
 import { NetworkService } from '../service/NetworkService'
 import { AudioService } from '../service/AudioService'
 import { AppConfig } from '../common/AppConfig'
@@ -42,6 +43,7 @@ export struct PlaylistPage {
 
   @State playlistName: string = ''
   @State playlistDesc: string = ''
+  @State playlistCoverUrl: string = ''
   @State songs: ApiSong[] = []
   @State loading: boolean = true
 
@@ -65,6 +67,7 @@ export struct PlaylistPage {
       if (response && response.code === 200 && response.data) {
         this.playlistName = response.data.name || '未知歌单'
         this.playlistDesc = response.data.description || ''
+        this.playlistCoverUrl = response.data.coverUrl || ''
         this.songs = response.data.songs || []
       } else {
         promptAction.showToast({ message: '加载歌单失败' })
@@ -161,18 +164,30 @@ export struct PlaylistPage {
           Column() {
             // ===== 歌单头部信息区（紧凑）=====
             Column() {
-              // 大封面 — 深灰微渐变 + 细线性音符
-              Column() {
-                Image($rawfile('icon_cover_placeholder.svg'))
-                  .width(32).height(32).fillColor('#888888')
+              // 大封面 — 优先网络封面, 否则深灰微渐变 + 细线性音符
+              if (this.playlistCoverUrl.length > 0) {
+                CachedImage({
+                  url: this.playlistCoverUrl,
+                  imgWidth: '55%',
+                  imgHeight: '55%',
+                  imgRadius: 12,
+                  fallbackColor: '#2A2A2A'
+                })
+                  .aspectRatio(1)
+                  .margin({ bottom: 20 })
+              } else {
+                Column() {
+                  Image($rawfile('icon_cover_placeholder.svg'))
+                    .width(32).height(32).fillColor('#888888')
+                }
+                .width('55%')
+                .aspectRatio(1)
+                .borderRadius(12)
+                .linearGradient({ angle: 135, colors: [['#2A2A2A', 0.0], ['#1A1A1A', 1.0]] })
+                .justifyContent(FlexAlign.Center)
+                .alignItems(HorizontalAlign.Center)
+                .margin({ bottom: 20 })
               }
-              .width('55%')
-              .aspectRatio(1)
-              .borderRadius(12)
-              .linearGradient({ angle: 135, colors: [['#2A2A2A', 0.0], ['#1A1A1A', 1.0]] })
-              .justifyContent(FlexAlign.Center)
-              .alignItems(HorizontalAlign.Center)
-              .margin({ bottom: 20 })
 
               // 标题 — 26fp 字重600
               Text(this.playlistName)
@@ -257,6 +272,7 @@ export struct PlaylistPage {
                 title: song.title,
                 artist: song.artist || '未知',
                 album: song.album || '',
+                coverUrl: song.coverUrl || '',
                 coverColor: this.getCoverColor(index),
                 onPlay: () => { this.playSong(index) }
               })

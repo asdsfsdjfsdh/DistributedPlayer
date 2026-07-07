@@ -13,6 +13,7 @@
 
 import { AudioService, AudioState } from '../service/AudioService'
 import { LyricsView, LyricsParser, LrcLine } from '../components/LyricsView'
+import { CachedImage } from '../components/CachedImage'
 import { Song } from '../model/Song'
 import { fileIo } from '@kit.CoreFileKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
@@ -330,19 +331,14 @@ export struct PlayerPage {
               .opacity(0.7)
 
             // 中心专辑封面
-            if (this.coverPath.length > 0) {
-              Image(this.coverPath)
-                .width(120)
-                .height(120)
-                .borderRadius(60)
-                .objectFit(ImageFit.Cover)
-                .shadow({ radius: 10, color: '#000000', offsetX: 0, offsetY: 3 })
-            } else {
-              Image($rawfile('icon_cover_placeholder.svg'))
-                .width(80)
-                .height(80)
-                .fillColor(TEXT_TERTIARY)
-            }
+            CachedImage({
+              url: this.coverPath,
+              imgWidth: 120,
+              imgHeight: 120,
+              imgRadius: 60,
+              fallbackIcon: $rawfile('icon_cover_placeholder.svg'),
+              fallbackColor: VINYL_PLATE
+            })
           }
           .width(290)
           .height(290)

@@ -4,6 +4,8 @@
  * 用于「我的」页面歌单列表，含封面 + 歌单名/歌曲数·播放量 + 右侧按钮。
  * isFavorite 时显示黑色实心「心动模式」按钮，否则显示 ··· 按钮。
  */
+import { CachedImage } from './CachedImage'
+
 @Component
 export struct PlaylistItem {
   @Prop name: string = ''
@@ -11,24 +13,35 @@ export struct PlaylistItem {
   @Prop playCount: string = ''
   @Prop creatorName: string = ''
   @Prop coverColor: string = '#333333'
+  @Prop coverUrl: string = ''
   @Prop isFavorite: boolean = false
   onItemClick: () => void = () => {}
   onMoreClick: () => void = () => {}
 
   build() {
     Row() {
-      Column() {
-        Image($rawfile('icon_music.svg'))
-          .width(22)
-          .height(22)
-          .fillColor('#FFFFFF')
+      if (this.coverUrl.length > 0) {
+        CachedImage({
+          url: this.coverUrl,
+          imgWidth: 48,
+          imgHeight: 48,
+          imgRadius: 8,
+          fallbackColor: this.coverColor
+        })
+      } else {
+        Column() {
+          Image($rawfile('icon_music.svg'))
+            .width(22)
+            .height(22)
+            .fillColor('#FFFFFF')
+        }
+        .width(48)
+        .height(48)
+        .borderRadius(8)
+        .backgroundColor(this.coverColor)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
       }
-      .width(48)
-      .height(48)
-      .borderRadius(8)
-      .backgroundColor(this.coverColor)
-      .justifyContent(FlexAlign.Center)
-      .alignItems(HorizontalAlign.Center)
 
       Column() {
         Text(this.name)

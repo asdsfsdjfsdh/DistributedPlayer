@@ -1,9 +1,11 @@
 /**
  * PlaylistSongItem — 歌单内歌曲行
  *
- * 48vp 方形封面(微渐变) + 歌名(含可选标签) + 歌手-专辑 + 三点更多
+ * 48vp 方形封面(网络封面优先, 无则微渐变占位) + 歌名(含可选标签) + 歌手-专辑 + 三点更多
  * 行高 60vp，无边框线，紧凑精致
  */
+import { CachedImage } from './CachedImage'
+
 @Component
 export struct PlaylistSongItem {
   @Prop index: number = 0
@@ -11,27 +13,38 @@ export struct PlaylistSongItem {
   @Prop artist: string = ''
   @Prop album: string = ''
   @Prop coverColor: string = '#333333'
+  @Prop coverUrl: string = ''
   @Prop tag: string = ''
   onPlay: () => void = () => {}
 
   build() {
     Row() {
-      // 方形封面 — 微渐变背景
-      Column() {
-        Image($rawfile('icon_music.svg'))
-          .width(18)
-          .height(18)
-          .fillColor('#FFFFFF')
+      // 方形封面 — 优先网络缓存, 否则微渐变占位
+      if (this.coverUrl.length > 0) {
+        CachedImage({
+          url: this.coverUrl,
+          imgWidth: 48,
+          imgHeight: 48,
+          imgRadius: 8,
+          fallbackColor: this.coverColor
+        })
+      } else {
+        Column() {
+          Image($rawfile('icon_music.svg'))
+            .width(18)
+            .height(18)
+            .fillColor('#FFFFFF')
+        }
+        .width(48)
+        .height(48)
+        .borderRadius(8)
+        .linearGradient({
+          angle: 135,
+          colors: [[this.coverColor, 0.0], [this.coverColor + 'CC', 1.0]]
+        })
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
       }
-      .width(48)
-      .height(48)
-      .borderRadius(8)
-      .linearGradient({
-        angle: 135,
-        colors: [[this.coverColor, 0.0], [this.coverColor + 'CC', 1.0]]
-      })
-      .justifyContent(FlexAlign.Center)
-      .alignItems(HorizontalAlign.Center)
 
       // 歌曲信息
       Column() {

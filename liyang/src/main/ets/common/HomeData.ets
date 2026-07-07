@@ -21,6 +21,8 @@ export interface RecommendSongData {
 
 export interface UserProfileData {
   avatarColor: string
+  /** 网络头像 URL; 为空则回退到 avatarColor + 本地 SVG 占位 */
+  avatarUrl: string
   nickname: string
   vipBadge: string
   badgeCount: number
@@ -39,6 +41,8 @@ export interface PlaylistEntryData {
   id: string
   name: string
   coverColor: string
+  /** 歌单网络封面 URL; 为空则回退到 coverColor 占位 */
+  coverUrl: string
   songCount: number
   playCount: string
   creatorName: string
@@ -74,6 +78,7 @@ export class HomeData {
   static getProfileData(): UserProfileData {
     return {
       avatarColor: '#D4885A',
+      avatarUrl: '',
       nickname: '音乐爱好者',
       vipBadge: 'VIP·伍',
       badgeCount: 39,
@@ -100,14 +105,14 @@ export class HomeData {
 
   static getPlaylistEntries(): PlaylistEntryData[] {
     return [
-      { id: 'p1', name: '我喜欢的音乐', coverColor: '#EC4141', songCount: 128, playCount: '12.6万', creatorName: '音乐爱好者', isFavorite: true },
-      { id: 'p2', name: '欧美精选', coverColor: '#4A90D9', songCount: 45, playCount: '3.8万', creatorName: '音乐爱好者', isFavorite: false },
-      { id: 'p3', name: '华语经典', coverColor: '#E67E22', songCount: 86, playCount: '6.2万', creatorName: '音乐爱好者', isFavorite: false },
-      { id: 'p4', name: '轻音乐精选', coverColor: '#2ECC71', songCount: 32, playCount: '1.5万', creatorName: '音乐爱好者', isFavorite: false },
-      { id: 'p5', name: '跑步专用', coverColor: '#7B68EE', songCount: 21, playCount: '8千', creatorName: '音乐爱好者', isFavorite: false },
-      { id: 'p6', name: '深夜电台', coverColor: '#1ABC9C', songCount: 56, playCount: '2.1万', creatorName: '音乐爱好者', isFavorite: false },
-      { id: 'p7', name: '每日推荐', coverColor: '#E74C3C', songCount: 93, playCount: '9.3万', creatorName: '系统推荐', isFavorite: false },
-      { id: 'p8', name: '最新收藏', coverColor: '#F39C12', songCount: 17, playCount: '6千', creatorName: '音乐爱好者', isFavorite: false },
+      { id: 'p1', name: '我喜欢的音乐', coverColor: '#EC4141', coverUrl: '', songCount: 128, playCount: '12.6万', creatorName: '音乐爱好者', isFavorite: true },
+      { id: 'p2', name: '欧美精选', coverColor: '#4A90D9', coverUrl: '', songCount: 45, playCount: '3.8万', creatorName: '音乐爱好者', isFavorite: false },
+      { id: 'p3', name: '华语经典', coverColor: '#E67E22', coverUrl: '', songCount: 86, playCount: '6.2万', creatorName: '音乐爱好者', isFavorite: false },
+      { id: 'p4', name: '轻音乐精选', coverColor: '#2ECC71', coverUrl: '', songCount: 32, playCount: '1.5万', creatorName: '音乐爱好者', isFavorite: false },
+      { id: 'p5', name: '跑步专用', coverColor: '#7B68EE', coverUrl: '', songCount: 21, playCount: '8千', creatorName: '音乐爱好者', isFavorite: false },
+      { id: 'p6', name: '深夜电台', coverColor: '#1ABC9C', coverUrl: '', songCount: 56, playCount: '2.1万', creatorName: '音乐爱好者', isFavorite: false },
+      { id: 'p7', name: '每日推荐', coverColor: '#E74C3C', coverUrl: '', songCount: 93, playCount: '9.3万', creatorName: '系统推荐', isFavorite: false },
+      { id: 'p8', name: '最新收藏', coverColor: '#F39C12', coverUrl: '', songCount: 17, playCount: '6千', creatorName: '音乐爱好者', isFavorite: false },
     ]
   }
 

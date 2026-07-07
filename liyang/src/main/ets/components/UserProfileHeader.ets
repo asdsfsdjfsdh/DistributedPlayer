@@ -5,11 +5,13 @@
  * 导航栏由外部 Stack 覆盖层固定渲染。
  */
 import { UserProfileData, FunctionButtonData } from '../common/HomeData'
+import { CachedImage } from './CachedImage'
 
 @Component
 export struct UserProfileHeader {
   @Prop profile: UserProfileData = {
     avatarColor: '#D4885A',
+    avatarUrl: '',
     nickname: '',
     vipBadge: '',
     badgeCount: 0,
@@ -24,20 +26,34 @@ export struct UserProfileHeader {
   build() {
     Column() {
       Column() {
-        Column() {
-          Image($rawfile('icon_avatar.svg'))
-            .width(32)
-            .height(32)
-            .fillColor('#FFFFFF')
+        if (this.profile.avatarUrl.length > 0) {
+          // 网络头像 — 走 CachedImage 缓存 + 圆形裁切 + 白描边
+          CachedImage({
+            url: this.profile.avatarUrl,
+            imgWidth: 68,
+            imgHeight: 68,
+            imgRadius: 34,
+            fallbackColor: this.profile.avatarColor
+          })
+            .border({ width: 2, color: '#E6D5C0' })
+            .margin({ bottom: 10 })
+        } else {
+          // 兜底 — 本地 SVG + 色块（保留原 P0 视觉）
+          Column() {
+            Image($rawfile('icon_avatar.svg'))
+              .width(32)
+              .height(32)
+              .fillColor('#FFFFFF')
+          }
+          .width(68)
+          .height(68)
+          .borderRadius(34)
+          .backgroundColor(this.profile.avatarColor)
+          .border({ width: 2, color: '#E6D5C0' })
+          .justifyContent(FlexAlign.Center)
+          .alignItems(HorizontalAlign.Center)
+          .margin({ bottom: 10 })
         }
-        .width(68)
-        .height(68)
-        .borderRadius(34)
-        .backgroundColor(this.profile.avatarColor)
-        .border({ width: 2, color: '#E6D5C0' })
-        .justifyContent(FlexAlign.Center)
-        .alignItems(HorizontalAlign.Center)
-        .margin({ bottom: 10 })
 
         // 昵称 + 唱片图标 + VIP 标签
         Row() {

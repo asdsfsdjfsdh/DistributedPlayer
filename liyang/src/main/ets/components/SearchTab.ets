@@ -8,6 +8,7 @@
  * 与 HomeTab 同级，由 MainPage 的「搜索」TabContent 承载。
  */
 import { TabNavBar } from './TabNavBar'
+import { CachedImage } from './CachedImage'
 import { promptAction } from '@kit.ArkUI'
 
 interface TopEntryData {
@@ -122,10 +123,13 @@ export struct SearchTab {
   @Builder
   buildCategoryCard(card: CategoryCardData) {
     Stack({ alignContent: Alignment.BottomStart }) {
-      Image(card.coverUrl)
-        .width('100%')
-        .aspectRatio(1.6)
-        .objectFit(ImageFit.Cover)
+      CachedImage({
+        url: card.coverUrl,
+        imgWidth: '100%',
+        imgHeight: '100%',
+        imgRadius: 12,
+        fallbackColor: '#2A2A2A'
+      })
 
       // 底部「从下往上」的半透明黑色渐变遮罩（透明 0 → 60% #00000099）
       Column()
