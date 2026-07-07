@@ -1,0 +1,16 @@
+<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="goldBlackGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFD7A8" />
+      <stop offset="50%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#8A6220" />
+    </linearGradient>
+    <radialGradient id="highlightGlow" cx="30%" cy="20%" r="50%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.35)" />
+      <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+    </radialGradient>
+  </defs>
+  <circle cx="24" cy="19" r="13" fill="url(#goldBlackGradient)" />
+  <circle cx="18" cy="12" r="4" fill="url(#highlightGlow)" />
+  <path d="M16 31l-4 11 12-7 12 7-4-11H16z" fill="url(#goldBlackGradient)" />
+</svg>

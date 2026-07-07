@@ -21,6 +21,7 @@ import { UserProfileData, FunctionButtonData, PlaylistEntryData } from '../commo
 import { TabNavBar } from '../components/TabNavBar'
 import { HomeTab } from '../components/HomeTab'
 import { ProfileTab } from '../components/ProfileTab'
+import { SearchTab } from '../components/SearchTab'
 import { DrawerPanel } from '../components/DrawerPanel'
 
 @Component
@@ -154,31 +155,10 @@ export struct MainPage {
 
   @Builder
   buildSearchTab() {
-    Stack({ alignContent: Alignment.Top }) {
-      Column() {
-        Scroll() {
-          Column() {
-            Blank(Math.max(0, this.topPadding + 50))
-            Image($rawfile('icon_search.svg')).width(48).height(48).fillColor('#999999').margin({ bottom: 12 })
-            Text('搜索音乐').fontSize(18).fontWeight(FontWeight.Bold).fontColor('#FFFFFF').margin({ bottom: 6 })
-            Text('搜索歌曲 / 歌手 / 歌单').fontSize(13).fontColor('#999999')
-          }
-          .width('100%').height('100%')
-          .justifyContent(FlexAlign.Center)
-          .alignItems(HorizontalAlign.Center)
-        }
-        .scrollable(ScrollDirection.Vertical).scrollBar(BarState.Off)
-        .layoutWeight(1).width('100%')
-      }
-      .width('100%').height('100%').backgroundColor('#121212')
-
-      TabNavBar({
-        title: '搜索',
-        topPadding: this.topPadding,
-        onMenuClick: () => { this.openDrawer() }
-      })
-    }
-    .width('100%').layoutWeight(1)
+    SearchTab({
+      topPadding: this.topPadding,
+      onOpenDrawer: () => { this.openDrawer() }
+    })
   }
 
   @Builder

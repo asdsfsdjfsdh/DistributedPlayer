@@ -1,0 +1,15 @@
+<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="goldBlackGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFD7A8" />
+      <stop offset="50%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#8A6220" />
+    </linearGradient>
+    <radialGradient id="highlightGlow" cx="30%" cy="20%" r="50%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.35)" />
+      <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+    </radialGradient>
+  </defs>
+  <path d="M24 7a17 17 0 1 1 0 34 17 17 0 0 1 0-34zm0 11a6 6 0 1 0 0 12 6 6 0 0 0 0-12z" fill="url(#goldBlackGradient)" fill-rule="evenodd" />
+  <circle cx="17" cy="14" r="5" fill="url(#highlightGlow)" />
+</svg>
