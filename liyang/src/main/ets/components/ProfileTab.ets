@@ -12,7 +12,7 @@ import { promptAction } from '@kit.ArkUI'
 @Component
 export struct ProfileTab {
   @Prop topPadding: number = 10
-  @Prop profileData: UserProfileData = { avatarColor: '#D4885A', nickname: '', vipBadge: '', badgeCount: 0, following: 0, followers: 0, level: 0, listenHours: 0 }
+  @Prop profileData: UserProfileData = { avatarColor: '#D4885A', avatarUrl: '', nickname: '', vipBadge: '', badgeCount: 0, following: 0, followers: 0, level: 0, listenHours: 0 }
   @Prop profileButtons: FunctionButtonData[] = []
   @Prop playlists: PlaylistEntryData[] = []
   @Prop contentTabIndex: number = 0

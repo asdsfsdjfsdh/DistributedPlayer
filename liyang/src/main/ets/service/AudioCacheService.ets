@@ -28,8 +28,6 @@
 import { http } from '@kit.NetworkKit'
 import { BusinessError } from '@kit.BasicServicesKit'
 import { fileIo } from '@kit.CoreFileKit'
-import { buffer } from '@kit.ArkTS'
-import { statvfs } from '@kit.CoreFileKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { AppConfig } from '../common/AppConfig'
 import { CacheService } from './CacheService'
@@ -44,6 +42,12 @@ interface SongMetaDTO {
   lyricsUrl: string
   lyricsAvailable: boolean
   durationMs: number
+}
+
+interface MetaRecord {
+  totalSize: number
+  downloadedBytes: number
+  lastUpdate: number
 }
 
 interface ShadowTask {
@@ -143,8 +147,8 @@ export class AudioCacheService {
     let resumeBytes = 0
     try {
       const metaContent = fileIo.readTextSync(metaPath)
-      const meta = JSON.parse(metaContent) as Record<string, number>
-      resumeBytes = Number(meta['downloaded']) || 0
+      const meta = JSON.parse(metaContent) as MetaRecord
+      resumeBytes = meta.downloadedBytes || 0
       hilog.info(DOMAIN, TAG, '断点续传 %{public}s, 已下载 %{public}d bytes', songId, resumeBytes)
     } catch (err) {
       // 没有 .meta 文件, 从 0 开始
@@ -235,8 +239,8 @@ export class AudioCacheService {
     const metaPath = CacheService.getAudioMetaPath(songId)
     try {
       const content = fileIo.readTextSync(metaPath)
-      const meta = JSON.parse(content) as Record<string, number>
-      return Number(meta['downloaded']) || 0
+      const meta = JSON.parse(content) as MetaRecord
+      return meta.downloadedBytes || 0
     } catch (err) {
       return 0
     }
@@ -360,9 +364,9 @@ export class AudioCacheService {
    */
   private static persistMeta(task: ShadowTask): void {
     try {
-      const meta = {
-        total: task.totalSize,
-        downloaded: task.downloadedBytes,
+      const meta: MetaRecord = {
+        totalSize: task.totalSize,
+        downloadedBytes: task.downloadedBytes,
         lastUpdate: Date.now()
       }
       const content = JSON.stringify(meta)

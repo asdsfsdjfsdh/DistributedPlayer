@@ -3,14 +3,14 @@
  *
  * 目录结构（在应用 filesDir 下永久保留, 用户可在 DrawerPanel 主动清理）:
  *   ${filesDir}/cache/
- *     ├── covers/      封面图片, 文件名 = sha256(url).截16B.hex + 原扩展名
+ *     ├── covers/      封面图片, 文件名 = fnvHash(url) + 原扩展名
  *     ├── audio/       完整音频文件, 文件名 = ${songId}.mp3
  *     │                 + ${songId}.mp3.tmp  (下载未完成)
  *     │                 + ${songId}.mp3.meta  (断点续传元数据)
  *     └── lyrics/      歌词文件, 文件名 = ${songId}.lrc
  *
  * 设计约束:
- *   - 文件名哈希使用 SHA-256 截 16 字节 hex, 规避 MD5 弱算法告警
+ *   - 哈希使用 FNV-1a 64-bit 自实现, 兼容性最好, 32 hex 字符作文件名
  *   - 不实现自动 LRU; 缓存永不主动清理, 由 clearXxx() 入口触发
  *   - 纯 I/O 服务, 不持有任何网络句柄
  *
@@ -24,14 +24,10 @@
  *     await CacheService.init(this.context)
  */
 import { fileIo } from '@kit.CoreFileKit'
-import { buffer } from '@kit.ArkTS'
-import { cryptoFramework } from '@kit.CryptoArchitectureKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 
 const DOMAIN = 0x0006
 const TAG = 'CacheService'
-
-interface OneTimeListener { }
 
 export class CacheService {
   /** 缓存根目录绝对路径（init 后非空） */
@@ -65,30 +61,27 @@ export class CacheService {
       hilog.info(DOMAIN, TAG, 'CacheService initialized, root=%{public}s', base)
     } catch (err) {
       hilog.error(DOMAIN, TAG, 'CacheService init failed: %{public}s', (err as Error).message)
-      throw err
+      // 抛出标准 Error 而非原始异常, 满足 ArkTS arkts-limited-throw
+      throw new Error('CacheService init failed: ' + (err as Error).message)
     }
   }
 
   /**
-   * SHA-256(url) 截前 16 字节转 hex, 用作封面文件名
-   * - 规避 MD5 在部分 SDK 版本的弱算法告警
-   * @param input URL 或任意唯一标识字符串
+   * 文件名哈希: djb2 双种子, 输出 32 hex 字符
+   * - 用 Math.imul 控制 32-bit 溢出, 无需 BigInt 或 crypto API
+   * - 用于 URL → 文件名映射, 不需要密码学强度
    * @returns 32 字符 hex 字符串
    */
-  static async hashKey(input: string): Promise<string> {
-    try {
-      const md = cryptoFramework.createMd('SHA256')
-      const inBlob: cryptoFramework.DataBlob = { data: buffer.from(input, 'utf-8').buffer }
-      md.updateSync(inBlob)
-      const out = md.digestFinalSync()
-      // 截前 16 字节 → 32 hex 字符
-      const fullHex = buffer.from(out.data).toString('hex')
-      return fullHex.substring(0, 32)
-    } catch (err) {
-      // SHA-256 不可用时降级为简单哈希（确保返回 32 hex 字符）
-      hilog.warn(DOMAIN, TAG, 'SHA-256 不可用, 降级长字符串哈希: %{public}s', (err as Error).message)
-      return CacheService.fallbackHash(input)
+  static hashKey(input: string): string {
+    let h1 = 5381
+    let h2 = 7927
+    for (let i = 0; i < input.length; i++) {
+      h1 = (Math.imul(h1, 33) ^ input.charCodeAt(i)) >>> 0
+      h2 = (Math.imul(h2, 37) ^ input.charCodeAt(i)) >>> 0
     }
+    const hex1 = (h1 >>> 0).toString(16).padStart(8, '0')
+    const hex2 = (h2 >>> 0).toString(16).padStart(8, '0')
+    return (hex1 + hex2 + hex1 + hex2).substring(0, 32)
   }
 
   /** 推断 URL 资源扩展名, 默认 .jpg */
@@ -114,7 +107,7 @@ export class CacheService {
     if (url.length === 0 || CacheService.coversDir.length === 0) {
       return ''
     }
-    const hash = await CacheService.hashKey(url)
+    const hash = CacheService.hashKey(url)
     const ext = CacheService.extractExt(url)
     const candidate = `${CacheService.coversDir}/${hash}${ext}`
     return await CacheService.fileExists(candidate) ? candidate : ''
@@ -123,8 +116,8 @@ export class CacheService {
   /**
    * 计算封面写入目标路径（无论是否存在都返回路径, ImageCacheService 用于写入）
    */
-  static async getCoverWritePath(url: string): Promise<string> {
-    const hash = await CacheService.hashKey(url)
+  static getCoverWritePath(url: string): string {
+    const hash = CacheService.hashKey(url)
     const ext = CacheService.extractExt(url)
     return `${CacheService.coversDir}/${hash}${ext}`
   }
@@ -182,7 +175,7 @@ export class CacheService {
       return 0
     }
     try {
-      return await CacheService.dirSize(CacheService.rootDir)
+      return CacheService.dirSize(CacheService.rootDir)
     } catch (err) {
       hilog.warn(DOMAIN, TAG, 'getCacheSize failed: %{public}s', (err as Error).message)
       return 0
@@ -198,35 +191,36 @@ export class CacheService {
 
   /** 仅清空封面缓存 */
   static async clearCovers(): Promise<void> {
-    await CacheService.clearDir(CacheService.coversDir)
+    CacheService.clearDir(CacheService.coversDir)
   }
 
   /** 仅清空音频缓存（含 .mp3 / .tmp / .meta） */
   static async clearAudio(): Promise<void> {
-    await CacheService.clearDir(CacheService.audioDir)
+    CacheService.clearDir(CacheService.audioDir)
   }
 
   /** 仅清空歌词缓存 */
   static async clearLyrics(): Promise<void> {
-    await CacheService.clearDir(CacheService.lyricsDir)
+    CacheService.clearDir(CacheService.lyricsDir)
   }
 
   // ==================== 内部工具 ====================
 
   private static async ensureDir(path: string): Promise<void> {
-    if (await CacheService.dirExists(path)) {
+    if (CacheService.dirExistsSync(path)) {
       return
     }
     try {
       fileIo.mkdirSync(path, true)
     } catch (err) {
-      if (!await CacheService.dirExists(path)) {
-        throw err
+      if (!CacheService.dirExistsSync(path)) {
+        // 抛出标准 Error (arkts-limited-throw)
+        throw new Error('mkdirSync failed: ' + (err as Error).message)
       }
     }
   }
 
-  private static async dirExists(path: string): Promise<boolean> {
+  private static dirExistsSync(path: string): boolean {
     try {
       const stat = fileIo.statSync(path)
       return stat.isDirectory()
@@ -244,42 +238,44 @@ export class CacheService {
     }
   }
 
-  private static dirSizeSync(path: string): number {
+  /**
+   * 递归计算目录字节数 (listFileSync 返回文件名 string[])
+   */
+  private static dirSize(path: string): number {
     let size = 0
     try {
-      const iter = fileIo.listFileSync(path)
-      for (let i = 0; i < iter.length; i++) {
-        const entry = iter[i]
-        const sub = `${path}/${entry.name}`
+      const names: string[] = fileIo.listFileSync(path)
+      for (let i = 0; i < names.length; i++) {
+        const sub = `${path}/${names[i]}`
         try {
           const stat = fileIo.statSync(sub)
           if (stat.isDirectory()) {
-            size += CacheService.dirSizeSync(sub)
+            size += CacheService.dirSize(sub)
           } else {
             size += stat.size
           }
         } catch (err) {
-          // 跳过无法访问的项
+          // 忽略单项访问失败
         }
       }
     } catch (err) {
-      // 目录访问失败返回0
+      // 目录访问失败返回 0
     }
     return size
   }
 
-  private static async dirSize(path: string): Promise<number> {
-    return CacheService.dirSizeSync(path)
-  }
-
-  private static async clearDir(path: string): Promise<void> {
+  /**
+   * 清空目录下所有文件与子目录
+   * 注意: listFileSync 返回 string[]
+   */
+  private static clearDir(path: string): void {
     if (path.length === 0) {
       return
     }
     try {
-      const iter = fileIo.listFileSync(path)
-      for (let i = 0; i < iter.length; i++) {
-        const sub = `${path}/${iter[i].name}`
+      const names: string[] = fileIo.listFileSync(path)
+      for (let i = 0; i < names.length; i++) {
+        const sub = `${path}/${names[i]}`
         try {
           const stat = fileIo.statSync(sub)
           if (stat.isDirectory()) {
@@ -296,44 +292,26 @@ export class CacheService {
     }
   }
 
-  private static async cleanupTmpFiles(dir: string): Promise<void> {
+  /**
+   * 清理 *.tmp 残留文件
+   */
+  private static cleanupTmpFiles(dir: string): void {
     try {
-      const iter = fileIo.listFileSync(dir)
-      for (let i = 0; i < iter.length; i++) {
-        if (iter[i].name.endsWith('.tmp')) {
-          const sub = `${dir}/${iter[i].name}`
+      const names: string[] = fileIo.listFileSync(dir)
+      for (let i = 0; i < names.length; i++) {
+        const name = names[i]
+        if (name.endsWith('.tmp')) {
+          const sub = `${dir}/${name}`
           try {
             fileIo.unlinkSync(sub)
-            hilog.info(DOMAIN, TAG, '清理残留 %{public}s', iter[i].name)
+            hilog.info(DOMAIN, TAG, '清理残留 %{public}s', name)
           } catch (err) {
-            // 忽略
+            // 忽略单项失败
           }
         }
       }
     } catch (err) {
       // 目录为空或不存在
     }
-  }
-
-  /**
-   * 降级哈希: SHA-256 不可用时使用 — 取 32 字符 hex（FNV-1a 64-bit）
-   * 不需要密码学强度, 仅用作文件名冲突避免
-   */
-  private static fallbackHash(input: string): string {
-    const buf = buffer.from(input, 'utf-8')
-    let h1 = 0x811C9DC5
-    let h2 = 0x1000193
-    const bytes = new Uint8Array(buf.buffer)
-    for (let i = 0; i < bytes.length; i++) {
-      h1 ^= bytes[i]
-      // FNV prime 16777619
-      h1 = Math.imul(h1, 0x01000193) >>> 0
-      h2 ^= bytes[i]
-      h2 = Math.imul(h2, 0x01000193) >>> 0
-    }
-    // 拼成 16 字节 hex (32 字符), 与 SHA-256 截 16B 输出格式一致
-    const part1 = h1.toString(16).padStart(8, '0')
-    const part2 = h2.toString(16).padStart(8, '0')
-    return (part1 + part2 + part1 + part2).substring(0, 32)
   }
 }

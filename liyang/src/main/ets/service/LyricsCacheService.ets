@@ -16,6 +16,7 @@
 import { fileIo } from '@kit.CoreFileKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { CacheService } from './CacheService'
+import { Song } from '../model/Song'
 
 const DOMAIN = 0x000F
 const TAG = 'LyricsCacheService'
@@ -28,7 +29,7 @@ export class LyricsCacheService {
    * @param song 当前播放歌曲
    * @returns LRC 文本; null 表示无歌词
    */
-  static async getLyrics(song: SongLike): Promise<string | null> {
+  static async getLyrics(song: Song): Promise<string | null> {
     if (song.id.length === 0) {
       return null
     }
@@ -63,7 +64,7 @@ export class LyricsCacheService {
   /**
    * 本地扫描歌曲路径替换为 .lrc 后缀, 尝试读取
    */
-  private static tryLocalLrc(song: SongLike): string | null {
+  private static tryLocalLrc(song: Song): string | null {
     const lastDot = song.filePath.lastIndexOf('.')
     const lrcPath = lastDot > 0
       ? `${song.filePath.substring(0, lastDot)}.lrc`
@@ -98,14 +99,4 @@ export class LyricsCacheService {
       hilog.warn(DOMAIN, TAG, '歌词落盘失败: %{public}s', (err as Error).message)
     }
   }
-}
-
-/**
- * 简化的 Song 字段视图 — 避免循环依赖 Song 模块
- * 仅取 LyricsCacheService 关心的字段
- */
-interface SongLike {
-  id: string
-  filePath: string
-  source: number
 }

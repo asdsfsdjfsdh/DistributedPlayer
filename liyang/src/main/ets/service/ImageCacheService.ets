@@ -48,7 +48,7 @@ export class ImageCacheService {
     }
 
     // 2. 网络下载 (字节流)
-    const writePath = await CacheService.getCoverWritePath(url)
+    const writePath = CacheService.getCoverWritePath(url)
     let httpRequest: http.HttpRequest | null = null
     try {
       httpRequest = http.createHttp()
