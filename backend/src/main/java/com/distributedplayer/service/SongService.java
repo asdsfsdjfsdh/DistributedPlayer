@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.distributedplayer.model.entity.Song;
+import com.distributedplayer.model.vo.SongMetaVO;
 import com.distributedplayer.repository.SongMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +12,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.*;
 
 @Service
@@ -53,14 +58,88 @@ public class SongService {
     }
 
     /**
-     * 获取歌词（MVP 阶段返回 lyricsUrl 字段）
+     * 获取歌词文本 — 兼容三种情况:
+     *  1) lyricsUrl 指向服务端本地 .lrc/.txt 文件: 读文件返回文本
+     *  2) lyricsUrl 指向远端 URL (http://): 当前不抓取, 返回 null (客户端本期占位)
+     *  3) lyricsUrl 为空或纯文本占位: 返回空字符串
      */
     public String getLyrics(Long id) {
         Song song = getById(id);
         if (song == null) {
             return null;
         }
-        return song.getLyricsUrl();
+        String lyricsUrl = song.getLyricsUrl();
+        if (lyricsUrl == null || lyricsUrl.isBlank()) {
+            return "";
+        }
+        // 远端 URL: 本期不联调, 客户端走兜底
+        if (lyricsUrl.startsWith("http://") || lyricsUrl.startsWith("https://")) {
+            return null;
+        }
+        // 视为本地相对路径, 尝试读取 .lrc/.txt 内容
+        try {
+            Path candidate = Paths.get(lyricsUrl);
+            Path resolved = candidate.isAbsolute()
+                    ? candidate
+                    : Paths.get(audioBaseDir, lyricsUrl);
+            if (Files.isRegularFile(resolved)) {
+                return Files.readString(resolved, StandardCharsets.UTF_8);
+            }
+            // 兜底: 尝试 lyrics 目录
+            Path lyricsDir = Paths.get(audioBaseDir, "lyrics", id + ".lrc");
+            if (Files.isRegularFile(lyricsDir)) {
+                return Files.readString(lyricsDir, StandardCharsets.UTF_8);
+            }
+            return "";
+        } catch (Exception e) {
+            log.warn("读取歌词失败, songId={}, lyricsUrl={}: {}", id, lyricsUrl, e.getMessage());
+            return "";
+        }
+    }
+
+    /**
+     * 获取歌曲元数据 — 供客户端缓存预查询
+     *  - 同时返回 file 大小、cover/lyrics 可用性, 避免多次往返
+     */
+    public SongMetaVO getMeta(Long id) {
+        Song song = getById(id);
+        if (song == null) {
+            return null;
+        }
+        SongMetaVO vo = new SongMetaVO();
+        vo.setId(song.getId());
+        vo.setCoverUrl(song.getCoverUrl());
+        vo.setLyricsUrl(song.getLyricsUrl());
+        vo.setDurationMs(song.getDuration() == null ? null : song.getDuration() * 1000L);
+
+        // 歌词可用性: 本地文件可读 OR 远端 URL (本期不抓取, 标记为 false)
+        boolean lyricsAvailable = false;
+        if (song.getLyricsUrl() != null && !song.getLyricsUrl().isBlank()) {
+            String lu = song.getLyricsUrl();
+            if (lu.startsWith("http://") || lu.startsWith("https://")) {
+                lyricsAvailable = false;
+            } else {
+                try {
+                    Path candidate = Paths.get(lu);
+                    Path resolved = candidate.isAbsolute() ? candidate : Paths.get(audioBaseDir, lu);
+                    if (Files.isRegularFile(resolved)) {
+                        lyricsAvailable = true;
+                    } else {
+                        Path lyricsDir = Paths.get(audioBaseDir, "lyrics", id + ".lrc");
+                        lyricsAvailable = Files.isRegularFile(lyricsDir);
+                    }
+                } catch (Exception e) {
+                    lyricsAvailable = false;
+                }
+            }
+        }
+        vo.setLyricsAvailable(lyricsAvailable);
+
+        // 音频字节数
+        File audioFile = getAudioFile(id);
+        vo.setFileSize(audioFile == null ? null : audioFile.length());
+
+        return vo;
     }
 
     /**

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.distributedplayer.common.Result;
 import com.distributedplayer.common.ResultCode;
 import com.distributedplayer.model.entity.Song;
+import com.distributedplayer.model.vo.SongMetaVO;
 import com.distributedplayer.service.SongService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -57,6 +58,16 @@ public class SongController {
             return Result.error(ResultCode.SONG_NOT_FOUND);
         }
         return Result.success(lyrics);
+    }
+
+    @Operation(summary = "歌曲元数据 — 供客户端缓存预查询")
+    @GetMapping("/{id}/meta")
+    public Result<SongMetaVO> getMeta(@PathVariable Long id) {
+        SongMetaVO meta = songService.getMeta(id);
+        if (meta == null) {
+            return Result.error(ResultCode.SONG_NOT_FOUND);
+        }
+        return Result.success(meta);
     }
 
     @Operation(summary = "流式播放音频（支持 Range 请求）")
