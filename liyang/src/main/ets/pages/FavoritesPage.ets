@@ -80,7 +80,7 @@ export struct FavoritesPage {
       return Song.create({
         id: `online_${s.id}`,
         title: s.title,
-        artist: s.artist || '�未知',
+        artist: s.artist || '未知',
         album: s.album || '',
         duration: (s.duration || 0) * 1000,
         filePath: streamUrl,

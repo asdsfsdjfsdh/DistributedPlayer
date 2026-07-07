@@ -20,6 +20,10 @@ const STORE_NAME = 'distributed_player_prefs'
  * - Token 本地持久化存储
  */
 export class AuthService {
+  private static currentUserId: number = 0
+
+  /** 获取当前登录用户ID */
+  static getUserId(): number { return AuthService.currentUserId }
 
   /**
    * 邮箱或用户名登录
@@ -91,6 +95,7 @@ export class AuthService {
    * 保存登录凭证到本地存储
    */
   private static async saveAuth(data: LoginResponseData): Promise<void> {
+    AuthService.currentUserId = data.userId
     // 设置网络层 Token
     NetworkService.setToken(data.token)
 
@@ -121,6 +126,7 @@ export class AuthService {
       }
 
       NetworkService.setToken(token)
+      AuthService.currentUserId = await prefs.get(KEY_USER_ID, 0) as number
 
       return {
         token: token,
@@ -139,6 +145,7 @@ export class AuthService {
    * 退出登录，清除本地存储的认证信息
    */
   static async logout(): Promise<void> {
+    AuthService.currentUserId = 0
     NetworkService.clearToken()
     try {
       const prefs = await preferences.getPreferences(getContext(), STORE_NAME)

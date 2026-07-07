@@ -41,6 +41,8 @@ export class AudioService {
 
   private static stateListeners: StateCallback[] = []
   private static progressListeners: ProgressCallback[] = []
+  /** 上一个 fdSrc 文件描述符, 切歌时关闭防止泄漏 (B4) */
+  private static lastFd: number = -1
 
   static addStateListener(cb: StateCallback): void {
     AudioService.stateListeners.push(cb)
@@ -207,6 +209,14 @@ export class AudioService {
     AudioService.setState(AudioState.LOADING)
 
     try {
+      // 关闭上一个 fdSrc, 防止文件描述符泄漏 (B4)
+      if (AudioService.lastFd >= 0) {
+        try { fileIo.closeSync(AudioService.lastFd) } catch (err) {
+          // AVPlayer 可能已经内部关闭了, 忽略
+        }
+        AudioService.lastFd = -1
+      }
+
       if (AudioService.avPlayer !== null) {
         await AudioService.avPlayer.reset()
         // reset() 会清空事件监听, 必须重新注册
@@ -224,6 +234,7 @@ export class AudioService {
         if (cachedPath.length > 0) {
           hilog.info(DOMAIN, TAG, 'Hit cached audio: %{public}s', cachedPath)
           const cachedFile = fileIo.openSync(cachedPath, fileIo.OpenMode.READ_ONLY)
+          AudioService.lastFd = cachedFile.fd
           AudioService.avPlayer.fdSrc = { fd: cachedFile.fd }
           await AudioService.waitForState('initialized')
         } else {
@@ -236,10 +247,13 @@ export class AudioService {
       } else {
         // 本地播放：fdSrc
         const file = fileIo.openSync(song.filePath)
+        AudioService.lastFd = file.fd
         AudioService.avPlayer.fdSrc = { fd: file.fd }
         await AudioService.waitForState('initialized')
       }
       await AudioService.avPlayer.prepare()
+      // prepare() 返回后状态回调可能延迟, 等待实际 prepared 通知 (B1)
+      await AudioService.waitForState('prepared')
 
       const rawDur = AudioService.avPlayer.duration
       if (rawDur > 0) {
@@ -249,8 +263,21 @@ export class AudioService {
       await AudioService.avPlayer.play()
       AudioService.setState(AudioState.PLAYING)
     } catch (err) {
+      const errMsg = (err as Error).message
       hilog.error(DOMAIN, TAG, 'Load failed for %{public}s: %{public}s',
-        song.title, (err as Error).message)
+        song.title, errMsg)
+
+      // SignError 是暂时态 (prepare 完成但回调未到), 重试一次 (B7)
+      if (errMsg.includes('unsupport play') || errMsg.includes('not prepared')) {
+        try {
+          await AudioService.avPlayer?.play()
+          AudioService.setState(AudioState.PLAYING)
+          return
+        } catch (err2) {
+          hilog.warn(DOMAIN, TAG, 'play retry also failed: %{public}s', (err2 as Error).message)
+        }
+      }
+
       AudioService.setState(AudioState.ERROR)
       if (AudioService.hasNext()) {
         AudioService.currentIndex++
@@ -263,6 +290,11 @@ export class AudioService {
     if (AudioService.avPlayer === null) {
       return
     }
+    // 先清除旧监听, 防止 reset() 后累加导致 playNext 重复触发 (B2)
+    AudioService.avPlayer.off('stateChange')
+    AudioService.avPlayer.off('timeUpdate')
+    AudioService.avPlayer.off('durationUpdate')
+    AudioService.avPlayer.off('error')
 
     AudioService.avPlayer.on('stateChange', (state: string) => {
       hilog.info(DOMAIN, TAG, 'AVPlayer state: %{public}s', state)

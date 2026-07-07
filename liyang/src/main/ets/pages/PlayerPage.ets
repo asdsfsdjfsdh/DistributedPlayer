@@ -16,6 +16,7 @@ import { LyricsView, LyricsParser, LrcLine } from '../components/LyricsView'
 import { CachedImage } from '../components/CachedImage'
 import { LyricsCacheService } from '../service/LyricsCacheService'
 import { NetworkService } from '../service/NetworkService'
+import { AuthService } from '../service/AuthService'
 import { DatabaseService } from '../service/DatabaseService'
 import { Favorite } from '../model/Favorite'
 import { Song } from '../model/Song'
@@ -152,7 +153,11 @@ export struct PlayerPage {
    * 异步查询当前歌曲收藏状态, 优先本地DB, 未命中则从后端同步一次
    */
   private async checkFavoriteStatus(song: Song): Promise<void> {
-    const userId = 1 // TODO: 从 AuthService / NetworkService 获取登录用户ID
+    const userId = AuthService.getUserId()
+    if (userId <= 0) {
+      this.isLiked = false
+      return
+    }
     const backendId = this.extractBackendId(song)
     if (backendId < 0) {
       this.isLiked = false
@@ -168,19 +173,17 @@ export struct PlayerPage {
     } catch (err) {
       // 本地查不到, 继续走网络
     }
-    // 2. 后端查询 (尚未实现 /favorites/check, 用列表扫)
+    // 2. 后端查询 — size=50 覆盖大部分收藏情况, 避免始终查不到 (B3)
     try {
       const token = NetworkService.getToken()
       if (token.length === 0) {
-        return // 未登录, 保持 false
+        return
       }
-      const resp = await NetworkService.getFavorites(1, 1)
+      const resp = await NetworkService.getFavorites(1, 50)
       if (resp.code === 200 && resp.data) {
-        // 本地缓存标记 — 仅记录当前是否命中
         const hit = resp.data.records.findIndex((f) => f.id === backendId) >= 0
         this.isLiked = hit
         if (hit) {
-          // 写入本地 DB, 下次直接命中
           const fav = Favorite.create({
             userId: userId,
             songId: `online_${backendId}`,
@@ -235,14 +238,15 @@ export struct PlayerPage {
     // 乐观UI
     this.isLiked = !wasLiked
     this.favoriteLoading = true
+    const userId = AuthService.getUserId()
     try {
       if (wasLiked) {
         await NetworkService.removeFavorite(backendId)
-        await DatabaseService.removeFavorite(1, `online_${backendId}`)
+        await DatabaseService.removeFavorite(userId, `online_${backendId}`)
       } else {
         await NetworkService.addFavorite(backendId)
         const fav = Favorite.create({
-          userId: 1,
+          userId: userId,
           songId: `online_${backendId}`,
           favoriteTime: Date.now()
         })
