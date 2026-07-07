@@ -70,6 +70,20 @@ public class SongController {
         return Result.success(meta);
     }
 
+    @Operation(summary = "封面图片 — 优先本地缓存, 未命中则下载并落盘")
+    @GetMapping("/{id}/cover")
+    public void cover(@PathVariable Long id, HttpServletResponse response) throws IOException {
+        File coverFile = songService.getCoverFile(id);
+        if (coverFile == null) {
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        response.setContentType("image/jpeg");
+        response.setContentLengthLong(coverFile.length());
+        Files.copy(coverFile.toPath(), response.getOutputStream());
+        response.getOutputStream().flush();
+    }
+
     @Operation(summary = "流式播放音频（支持 Range 请求）")
     @GetMapping({"/{id}/stream", "/{id}/stream.mp3"})
     public void stream(@PathVariable Long id, HttpServletRequest request,

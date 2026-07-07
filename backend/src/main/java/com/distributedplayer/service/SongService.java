@@ -11,7 +11,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
+import java.io.*;
+import java.net.URI;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -156,6 +158,57 @@ public class SongService {
             return null;
         }
         return file;
+    }
+
+    /**
+     * 获取封面图片文件 — 优先本地缓存, 未命中则从外链下载并落盘
+     *  1) 本地缓存 ./audio/covers/{id}.jpg 存在 → 直接返回
+     *  2) 不存在, 且 song.coverUrl 有值 → HTTP GET 下载 byte[], 写入缓存, 返回
+     *  3) coverUrl 为空 → 返回 null (404)
+     */
+    public File getCoverFile(Long id) {
+        Song song = getById(id);
+        if (song == null) {
+            return null;
+        }
+
+        // 1. 本地缓存命中
+        File coversDir = new File(audioBaseDir, "covers");
+        File cached = new File(coversDir, id + ".jpg");
+        if (cached.exists() && cached.isFile() && cached.length() > 0) {
+            return cached;
+        }
+
+        // 2. 无外链 → 无封面
+        String coverUrl = song.getCoverUrl();
+        if (coverUrl == null || coverUrl.isBlank()) {
+            return null;
+        }
+
+        // 3. 下载外链 → 落盘 → 返回
+        try {
+            if (!coversDir.exists()) {
+                Files.createDirectories(coversDir.toPath());
+            }
+            URL url = URI.create(coverUrl).toURL();
+            try (InputStream in = url.openStream();
+                 ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
+                byte[] data = new byte[8192];
+                int bytesRead;
+                while ((bytesRead = in.read(data)) != -1) {
+                    buffer.write(data, 0, bytesRead);
+                }
+                byte[] imageBytes = buffer.toByteArray();
+                try (FileOutputStream fos = new FileOutputStream(cached)) {
+                    fos.write(imageBytes);
+                }
+                log.info("封面已缓存: {} ({} bytes)", cached.getAbsolutePath(), imageBytes.length);
+                return cached;
+            }
+        } catch (Exception e) {
+            log.warn("封面下载失败, songId={}, coverUrl={}: {}", id, coverUrl, e.getMessage());
+            return null;
+        }
     }
 
     /**

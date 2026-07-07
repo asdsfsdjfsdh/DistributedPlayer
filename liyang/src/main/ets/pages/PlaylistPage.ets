@@ -119,7 +119,7 @@ export struct PlaylistPage {
         album: apiSong.album || '',
         duration: (apiSong.duration || 0) * 1000,
         filePath: streamUrl,
-        coverUrl: apiSong.coverUrl || '',
+        coverUrl: `${AppConfig.apiBaseUrl}/api/songs/${apiSong.id}/cover`,
         source: 1,
         scanTime: Date.now()
       })
