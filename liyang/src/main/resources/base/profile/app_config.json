@@ -1,5 +1,5 @@
 {
-  "apiBaseUrl": "http://10.118.193.84:8088",
+  "apiBaseUrl": "http://10.0.2.2:8088",
   "connectTimeout": 10000,
   "readTimeout": 10000,
   "cache": {

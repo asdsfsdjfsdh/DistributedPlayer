@@ -5,20 +5,13 @@
  *   - 输入 url 网络封面, 内部异步通过 ImageCacheService 决策
  *   - 命中本地: 直接 Image(本地路径) 立即显示 (零延迟)
  *   - 未命中:   触发后台下载, 期间显示占位 SVG, 完成后切换为本地路径
- *   - 失败:     永久回退到 rawfile 占位 SVG (icon_cover_placeholder.svg), 不重试
+ *   - 失败:     永久回退到 rawfile 占位 SVG, 不重试
  *
- * 与原 Image(网络URL) 的差异:
- *   - 二次进入本地解码, 比重新走 HTTP 快 50-200 倍
- *   - 离线场景仍能显示已缓存过的封面
- *   - 失败可控 (不会显示破图)
- *
- * 不实现 @Reusable:
- *   - 当前调用方 (搜索页 8 张 / 播放页 1 张 / 歌单条目 8 行) 都不会滚动重建
- *   - 即便 PlaylistSongItem 列表复用触发 aboutToAppear, 仅查本地路径开销极小
- *
- * 调用约定:
- *   - url 为 '' 时直接显示占位 (调用方未拿到封面 URL)
- *   - 调用方负责限制单页数量 (网络未命中时并发下载会触发磁盘 I/O)
+ * 防重入策略:
+ *   - aboutToAppear 记录 lastLoadedUrl, 同一 URL 已加载则跳过
+ *   - URL 变化时重置状态, 重新触发加载
+ *   - isLoading 标志位防止同一实例并发 loadAsync
+ *   - Grid/Scroll 回收重建实例时, lastLoadedUrl 自动重置 (新实例), 走缓存命中快路径
  */
 import { ImageCacheService } from '../service/ImageCacheService'
 import { hilog } from '@kit.PerformanceAnalysisKit'
@@ -38,13 +31,32 @@ export struct CachedImage {
   @State localPath: string = ''
   @State failed: boolean = false
 
+  /** 上次成功加载的 url, 用于去重 */
+  private lastLoadedUrl: string = ''
+  /** 并发防护: true 时有 loadAsync 仍在执行 */
+  private isLoading: boolean = false
+
   aboutToAppear(): void {
     if (this.url.length === 0) {
-      // 没有封面 URL, 直接走 fallback 渲染
+      this.localPath = ''
       this.failed = true
       return
     }
-    this.loadAsync()
+    // 同一 URL 且已有结果 (成功或失败), 跳过
+    if (this.url === this.lastLoadedUrl) {
+      return
+    }
+    // URL 变了, 重置为新请求
+    if (this.url !== this.lastLoadedUrl) {
+      this.localPath = ''
+      this.failed = false
+      this.isLoading = false
+    }
+    this.lastLoadedUrl = this.url
+    if (!this.isLoading) {
+      this.isLoading = true
+      this.loadAsync()
+    }
   }
 
   /**
@@ -53,6 +65,10 @@ export struct CachedImage {
   private async loadAsync(): Promise<void> {
     try {
       const path = await ImageCacheService.load(this.url)
+      // 防止异步返回时 url 已变更, 结果应用到错误请求
+      if (this.url !== this.lastLoadedUrl) {
+        return
+      }
       if (path.length > 0) {
         this.localPath = path
         this.failed = false
@@ -62,6 +78,8 @@ export struct CachedImage {
     } catch (err) {
       hilog.warn(DOMAIN, TAG, 'CachedImage load failed: %{public}s', (err as Error).message)
       this.failed = true
+    } finally {
+      this.isLoading = false
     }
   }
 
@@ -90,9 +108,6 @@ export struct CachedImage {
 
   /**
    * fallback SVG 占位尺寸 — 取 imgWidth/imgHeight 的较小值的 1/2
-   * - 给定数值时直接计算 (例如 48 -> 24)
-   * - 给定 '100%' 时 fallback 到 24vp (相对尺寸无法计算, 取保守默认)
-   * @returns 占位图标尺寸 vp
    */
   private calcFallbackSize(): number {
     const w = this.parseLVP(this.imgWidth)
@@ -105,7 +120,7 @@ export struct CachedImage {
 
   /**
    * 将 Length 转 number vp
-   * - '100%' -> -1 (无法计算), 调用方 fallback 24
+   * - '100%' -> -1, 调用方 fallback 24
    * - 48 -> 48
    */
   private parseLVP(len: Length): number {
@@ -117,7 +132,7 @@ export struct CachedImage {
       return parseFloat(s.substring(0, s.length - 2))
     }
     if (s.endsWith('px')) {
-      return parseFloat(s.substring(0, s.length - 2)) / 3 // px 转近似 vp (粗略)
+      return parseFloat(s.substring(0, s.length - 2)) / 3
     }
     if (s.endsWith('%')) {
       return -1
