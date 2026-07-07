@@ -27,6 +27,7 @@ export struct DrawerPanel {
   @Prop nickname: string = ''
   @Prop open: boolean = false
   onClose: () => void = () => {}
+  onNavigateToFavorites: () => void = () => {}
 
   @State cacheSizeText: string = '0 KB'
 
@@ -42,6 +43,7 @@ export struct DrawerPanel {
     {
       items: [
         { icon: $rawfile('icon_music.svg'), label: '最近播放', subtext: '共128首' },
+        { icon: $rawfile('icon_heart_outline.svg'), label: '我的收藏' },
         { icon: $rawfile('icon_music.svg'), label: '定时关闭' },
       ]
     },
@@ -322,6 +324,9 @@ export struct DrawerPanel {
           .onClick(() => {
             if (item.label === '清理缓存') {
               this.onClearCacheClick()
+            } else if (item.label === '我的收藏') {
+              this.onClose()
+              this.onNavigateToFavorites()
             }
           })
         })

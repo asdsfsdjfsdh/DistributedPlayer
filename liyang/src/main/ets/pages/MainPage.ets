@@ -16,6 +16,7 @@ import { http } from '@kit.NetworkKit'
 import { fileIo } from '@kit.CoreFileKit'
 import { PlayerPage } from '../pages/PlayerPage'
 import { PlaylistPage } from '../pages/PlaylistPage'
+import { FavoritesPage } from '../pages/FavoritesPage'
 import { HomeData, FeatureCardData, RecommendSongData } from '../common/HomeData'
 import { UserProfileData, FunctionButtonData, PlaylistEntryData } from '../common/HomeData'
 import { TabNavBar } from '../components/TabNavBar'
@@ -94,7 +95,8 @@ export struct MainPage {
         DrawerPanel({
           nickname: this.nickname,
           open: this.drawerOpen,
-          onClose: () => { this.closeDrawer() }
+          onClose: () => { this.closeDrawer() },
+          onNavigateToFavorites: () => { this.navPathStack.pushPathByName('FavoritesPage', '') }
         })
       }
       .width('100%').height('100%')
@@ -119,6 +121,11 @@ export struct MainPage {
           pathStack: this.navPathStack,
           playlistId: (param as Record<string, number>)?.playlistId ?? 0
         })
+      }
+      .hideTitleBar(true)
+    } else if (name === 'FavoritesPage') {
+      NavDestination() {
+        FavoritesPage({ pathStack: this.navPathStack })
       }
       .hideTitleBar(true)
     }

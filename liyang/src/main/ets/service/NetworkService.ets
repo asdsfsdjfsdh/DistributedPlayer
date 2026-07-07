@@ -84,6 +84,40 @@ export class NetworkService {
   }
 
   /**
+   * 发送 DELETE 请求
+   */
+  static async delete<T>(path: string): Promise<ApiResponse<T>> {
+    return NetworkService.request<T>(http.RequestMethod.DELETE, path)
+  }
+
+  // ==================== 收藏快捷方法 ====================
+
+  /**
+   * 分页查询当前用户收藏歌曲
+   */
+  static async getFavorites(page: number, size: number): Promise<ApiResponse<FavoritePageData>> {
+    const result = await NetworkService.get<FavoritePageData>(`/api/favorites?page=${page}&size=${size}`)
+    return result
+  }
+
+  /**
+   * 添加收藏 — body { "songId": 11 }
+   */
+  static async addFavorite(songId: number): Promise<ApiResponse<void>> {
+    const body: Record<string, Object> = { 'songId': songId }
+    return NetworkService.post<void>('/api/favorites', body)
+  }
+
+  /**
+   * 取消收藏
+   */
+  static async removeFavorite(songId: number): Promise<ApiResponse<void>> {
+    return NetworkService.delete<void>(`/api/favorites/${songId}`)
+  }
+
+  // ==================== 内部方法 ====================
+
+  /**
    * 构建请求头
    */
   private static buildHeaders(): Record<string, string> {
@@ -138,4 +172,26 @@ export class NetworkService {
       })
     })
   }
+}
+
+/**
+ * 收藏分页响应 — 对应后端 Result<Page<Song>>
+ */
+export interface FavoriteSongData {
+  id: number
+  songId: string
+  title: string
+  artist: string
+  album: string
+  duration: number
+  coverUrl: string
+  filePath: string
+}
+
+export interface FavoritePageData {
+  records: FavoriteSongData[]
+  total: number
+  size: number
+  current: number
+  pages: number
 }

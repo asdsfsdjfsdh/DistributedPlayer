@@ -15,8 +15,12 @@ import { AudioService, AudioState } from '../service/AudioService'
 import { LyricsView, LyricsParser, LrcLine } from '../components/LyricsView'
 import { CachedImage } from '../components/CachedImage'
 import { LyricsCacheService } from '../service/LyricsCacheService'
+import { NetworkService } from '../service/NetworkService'
+import { DatabaseService } from '../service/DatabaseService'
+import { Favorite } from '../model/Favorite'
 import { Song } from '../model/Song'
 import { hilog } from '@kit.PerformanceAnalysisKit'
+import { promptAction } from '@kit.ArkUI'
 
 const DOMAIN = 0x000C
 const TAG = 'PlayerPage'
@@ -48,6 +52,7 @@ export struct PlayerPage {
   @State isSeeking: boolean = false
   @State showLyrics: boolean = false
   @State isLiked: boolean = false
+  @State favoriteLoading: boolean = false
   @State lyricLines: LrcLine[] = []
   @State coverPath: string = ''
   @State discRotation: number = 0
@@ -110,6 +115,7 @@ export struct PlayerPage {
       this.coverPath = song.coverUrl
       this.duration = AudioService.getDuration()
       this.loadLyrics(song)
+      this.checkFavoriteStatus(song)
     }
   }
 
@@ -139,6 +145,121 @@ export struct PlayerPage {
     this.duration = AudioService.getDuration()
     this.loadLyrics(song)
     this.showLyrics = false
+    this.checkFavoriteStatus(song)
+  }
+
+  /**
+   * 异步查询当前歌曲收藏状态, 优先本地DB, 未命中则从后端同步一次
+   */
+  private async checkFavoriteStatus(song: Song): Promise<void> {
+    const userId = 1 // TODO: 从 AuthService / NetworkService 获取登录用户ID
+    const backendId = this.extractBackendId(song)
+    if (backendId < 0) {
+      this.isLiked = false
+      return
+    }
+    // 1. 本地DB先查
+    try {
+      const localFav = await DatabaseService.isFavorite(userId, `online_${backendId}`)
+      if (localFav) {
+        this.isLiked = true
+        return
+      }
+    } catch (err) {
+      // 本地查不到, 继续走网络
+    }
+    // 2. 后端查询 (尚未实现 /favorites/check, 用列表扫)
+    try {
+      const token = NetworkService.getToken()
+      if (token.length === 0) {
+        return // 未登录, 保持 false
+      }
+      const resp = await NetworkService.getFavorites(1, 1)
+      if (resp.code === 200 && resp.data) {
+        // 本地缓存标记 — 仅记录当前是否命中
+        const hit = resp.data.records.findIndex((f) => f.id === backendId) >= 0
+        this.isLiked = hit
+        if (hit) {
+          // 写入本地 DB, 下次直接命中
+          const fav = Favorite.create({
+            userId: userId,
+            songId: `online_${backendId}`,
+            favoriteTime: Date.now()
+          })
+          await DatabaseService.addFavorite(fav)
+        }
+      }
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, 'checkFavoriteStatus 失败: %{public}s', (err as Error).message)
+    }
+  }
+
+  /**
+   * 从 Song.id 提取后端主键 (去掉 "online_" 前缀)
+   */
+  private extractBackendId(song: Song): number {
+    const prefix = 'online_'
+    if (song.id.startsWith(prefix)) {
+      return parseInt(song.id.substring(prefix.length)) || -1
+    }
+    // 本地扫描曲目 — 不做收藏
+    return -1
+  }
+
+  /**
+   * 切换收藏: 乐观UI先翻转, 然后调后端 + 本地DB
+   */
+  private async toggleFavorite(): Promise<void> {
+    if (this.currentSong === null || this.favoriteLoading) {
+      return
+    }
+    const backendId = this.extractBackendId(this.currentSong)
+    if (backendId < 0) {
+      try {
+        promptAction.showToast({ message: '本地曲目暂不支持收藏' })
+      } catch (err) {
+        // ignore
+      }
+      return
+    }
+    const token = NetworkService.getToken()
+    if (token.length === 0) {
+      try {
+        promptAction.showToast({ message: '请先登录' })
+      } catch (err) {
+        // ignore
+      }
+      return
+    }
+    const wasLiked = this.isLiked
+    // 乐观UI
+    this.isLiked = !wasLiked
+    this.favoriteLoading = true
+    try {
+      if (wasLiked) {
+        await NetworkService.removeFavorite(backendId)
+        await DatabaseService.removeFavorite(1, `online_${backendId}`)
+      } else {
+        await NetworkService.addFavorite(backendId)
+        const fav = Favorite.create({
+          userId: 1,
+          songId: `online_${backendId}`,
+          favoriteTime: Date.now()
+        })
+        await DatabaseService.addFavorite(fav)
+      }
+    } catch (err) {
+      // 失败回退
+      this.isLiked = wasLiked
+      hilog.warn(DOMAIN, TAG, 'toggleFavorite 失败: %{public}s', (err as Error).message)
+      try {
+        promptAction.showToast({ message: '操作失败' })
+      } catch (err2) {
+        // ignore
+      }
+    } finally {
+      this.favoriteLoading = false
+    }
   }
 
   private startDiscRotation(): void {
@@ -487,7 +608,7 @@ export struct PlayerPage {
         .height(28)
         .backgroundColor(Color.Transparent)
         .onClick(() => {
-          this.isLiked = !this.isLiked
+          this.toggleFavorite()
         })
 
         Blank(8)
@@ -710,7 +831,7 @@ export struct PlayerPage {
       .height(36)
       .backgroundColor(Color.Transparent)
       .onClick(() => {
-        this.isLiked = !this.isLiked
+        this.toggleFavorite()
       })
 
       Blank()
