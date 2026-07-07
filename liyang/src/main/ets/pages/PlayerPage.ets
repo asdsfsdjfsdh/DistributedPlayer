@@ -14,8 +14,8 @@
 import { AudioService, AudioState } from '../service/AudioService'
 import { LyricsView, LyricsParser, LrcLine } from '../components/LyricsView'
 import { CachedImage } from '../components/CachedImage'
+import { LyricsCacheService } from '../service/LyricsCacheService'
 import { Song } from '../model/Song'
-import { fileIo } from '@kit.CoreFileKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 
 const DOMAIN = 0x000C
@@ -157,16 +157,17 @@ export struct PlayerPage {
     }
   }
 
-  private loadLyrics(song: Song): void {
-    const lastDot = song.filePath.lastIndexOf('.')
-    const lrcPath = lastDot > 0
-      ? `${song.filePath.substring(0, lastDot)}.lrc`
-      : `${song.filePath}.lrc`
+  private async loadLyrics(song: Song): Promise<void> {
     try {
-      const content = fileIo.readTextSync(lrcPath)
-      this.lyricLines = LyricsParser.parse(content)
-      hilog.info(DOMAIN, TAG, 'Lyrics loaded: %{public}d lines', this.lyricLines.length)
+      const content = await LyricsCacheService.getLyrics(song)
+      if (content !== null && content.length > 0) {
+        this.lyricLines = LyricsParser.parse(content)
+        hilog.info(DOMAIN, TAG, 'Lyrics loaded: %{public}d lines', this.lyricLines.length)
+      } else {
+        this.lyricLines = []
+      }
     } catch (err) {
+      hilog.warn(DOMAIN, TAG, 'loadLyrics 失败: %{public}s', (err as Error).message)
       this.lyricLines = []
     }
   }
