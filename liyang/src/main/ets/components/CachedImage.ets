@@ -23,7 +23,7 @@
 import { ImageCacheService } from '../service/ImageCacheService'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 
-const DOMAIN = 0x000A
+const DOMAIN = 0x000D
 const TAG = 'CachedImage'
 
 @Component

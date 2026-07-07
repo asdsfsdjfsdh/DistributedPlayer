@@ -4,6 +4,9 @@ import { BusinessError } from '@kit.BasicServicesKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { Song } from '../model/Song'
 import { AppConfig } from '../common/AppConfig'
+import { CacheService } from './CacheService'
+import { AudioCacheService } from './AudioCacheService'
+import { NetworkService } from './NetworkService'
 
 const DOMAIN = 0x000A
 const TAG = 'AudioService'
@@ -148,6 +151,8 @@ export class AudioService {
   }
 
   static async playNext(): Promise<void> {
+    // 切歌前先取消当前影子下载, 避免无效 I/O
+    AudioCacheService.cancelCurrent()
     if (AudioService.hasNext()) {
       AudioService.currentIndex++
       await AudioService.loadAndPlay()
@@ -157,6 +162,7 @@ export class AudioService {
   }
 
   static async playPrevious(): Promise<void> {
+    AudioCacheService.cancelCurrent()
     if (AudioService.currentIndex <= 0) {
       await AudioService.seekTo(0)
       return
@@ -188,10 +194,20 @@ export class AudioService {
       AudioService.duration = song.duration
 
       if (song.source === 1 && song.filePath.startsWith('http')) {
-        // 在线播放：URL 流式
-        hilog.info(DOMAIN, TAG, 'Streaming URL: %{public}s', song.filePath)
-        AudioService.avPlayer.url = song.filePath
-        await AudioService.waitForState('initialized')
+        // 在线曲目: 优先本地缓存命中 (二播零延迟), 未命中则 URL 流式 + 影子下载
+        const cachedPath = await CacheService.getAudioPath(song.id)
+        if (cachedPath.length > 0) {
+          hilog.info(DOMAIN, TAG, 'Hit cached audio: %{public}s', cachedPath)
+          const cachedFile = fileIo.openSync(cachedPath, fileIo.OpenMode.READ_ONLY)
+          AudioService.avPlayer.fdSrc = { fd: cachedFile.fd }
+          await AudioService.waitForState('initialized')
+        } else {
+          // 首播: URL 流式 0ms 起播, 同步触发影子下载
+          hilog.info(DOMAIN, TAG, 'Streaming URL: %{public}s', song.filePath)
+          AudioService.avPlayer.url = song.filePath
+          await AudioService.waitForState('initialized')
+          AudioService.startShadowDownloadForSong(song)
+        }
       } else {
         // 本地播放：fdSrc
         const file = fileIo.openSync(song.filePath)
@@ -304,6 +320,8 @@ export class AudioService {
   }
 
   static async release(): Promise<void> {
+    // 销毁前先取消影子下载, 防止句柄泄漏与半文件残留
+    AudioCacheService.cancelCurrent()
     if (AudioService.avPlayer !== null) {
       await AudioService.avPlayer.release()
       AudioService.avPlayer = null
@@ -314,4 +332,42 @@ export class AudioService {
     AudioService.duration = 0
     AudioService.setState(AudioState.IDLE)
   }
+
+  /**
+   * 触发影子下载: 先查询后端 /meta 获取 fileSize, 再启动 AudioCacheService
+   * - 提取 backendId: song.id 形如 'online_5', 去前缀后即后端主键
+   * - 失败时安全降级, 不影响当前播放
+   */
+  private static async startShadowDownloadForSong(song: Song): Promise<void> {
+    try {
+      const prefix = 'online_'
+      let backendId = ''
+      if (song.id.startsWith(prefix)) {
+        backendId = song.id.substring(prefix.length)
+      } else {
+        backendId = song.id
+      }
+      // 查后端 meta 获取文件大小; 失败则传 -1 走连续下载
+      let fileSize = -1
+      try {
+        const resp = await NetworkService.get<SongMetaLike>(`/api/songs/${backendId}/meta`)
+        if (resp && resp.code === 200 && resp.data) {
+          fileSize = resp.data.fileSize ?? -1
+        }
+      } catch (err) {
+        hilog.warn(DOMAIN, TAG, '查询 /meta 失败, 走连续下载: %{public}s', (err as Error).message)
+      }
+      AudioCacheService.startShadowDownload(song.id, song.filePath, fileSize)
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, 'startShadowDownloadForSong 异常: %{public}s', (err as Error).message)
+    }
+  }
+}
+
+interface SongMetaLike {
+  fileSize: number
+  coverUrl: string
+  lyricsUrl: string
+  lyricsAvailable: boolean
+  durationMs: number
 }
