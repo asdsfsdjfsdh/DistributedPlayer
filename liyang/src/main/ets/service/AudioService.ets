@@ -100,14 +100,37 @@ export class AudioService {
   // ==================== Playback Control ====================
 
   static async playSong(song: Song): Promise<void> {
+    // 已是当前曲目 → 继续播放, 避免重置进度
+    const cur = AudioService.getCurrentSong()
+    if (cur !== null && cur.id === song.id) {
+      if (AudioService.audioState === AudioState.PLAYING) {
+        return
+      }
+      if (AudioService.audioState === AudioState.PAUSED) {
+        await AudioService.play()
+        return
+      }
+    }
     AudioService.playlist = [song]
     AudioService.currentIndex = 0
     await AudioService.loadAndPlay()
   }
 
   static async setPlaylist(songs: Song[], startIndex: number): Promise<void> {
+    const targetIdx = Math.max(0, Math.min(startIndex, songs.length - 1))
+    // 同一歌单 + 同一首歌 → 继续播放, 避免重置
+    const cur = AudioService.getCurrentSong()
+    if (cur !== null && targetIdx < songs.length && songs[targetIdx].id === cur.id) {
+      if (AudioService.audioState === AudioState.PLAYING) {
+        return
+      }
+      if (AudioService.audioState === AudioState.PAUSED) {
+        await AudioService.play()
+        return
+      }
+    }
     AudioService.playlist = [...songs]
-    AudioService.currentIndex = Math.max(0, Math.min(startIndex, songs.length - 1))
+    AudioService.currentIndex = targetIdx
     await AudioService.loadAndPlay()
   }
 
