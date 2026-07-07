@@ -159,6 +159,15 @@ export class NetworkService {
           return
         }
 
+        // 401/403 鉴权失败 — 提前拦截, 不解析空 body
+        if (data.responseCode === 401 || data.responseCode === 403) {
+          const reason = data.responseCode === 401 ? '未登录' : '无权限'
+          hilog.warn(DOMAIN, TAG, '鉴权失败 path=%{public}s, http=%{public}d', path, data.responseCode)
+          reject(new Error(reason))
+          httpRequest.destroy()
+          return
+        }
+
         try {
           const responseText = data.result as string
           const response: ApiResponse<T> = JSON.parse(responseText)
