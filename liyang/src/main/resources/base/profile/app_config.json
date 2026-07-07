@@ -1,5 +1,11 @@
 {
   "apiBaseUrl": "http://10.118.193.84:8088",
   "connectTimeout": 10000,
-  "readTimeout": 10000
+  "readTimeout": 10000,
+  "cache": {
+    "audioChunkKB": 256,
+    "audioConcurrentChunks": 2,
+    "audioConnectTimeout": 30000,
+    "coverMaxSizeKB": 500
+  }
 }

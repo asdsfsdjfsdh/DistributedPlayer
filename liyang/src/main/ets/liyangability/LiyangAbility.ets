@@ -2,6 +2,8 @@ import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.Ab
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { AppConfig } from '../common/AppConfig'
+import { CacheService } from '../service/CacheService'
+import { DatabaseService } from '../service/DatabaseService'
 
 const DOMAIN = 0x0000;
 
@@ -13,12 +15,34 @@ export default class LiyangAbility extends UIAbility {
     } catch (err) {
       hilog.error(DOMAIN, 'LiYang', 'Failed to init config: %{public}s', (err as Error).message);
     }
+    // 初始化缓存目录与本地数据库（异步, 不阻塞 UI 加载）
+    this.initAsyncResources(this.context)
     try {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
     } catch (err) {
       hilog.error(DOMAIN, 'testTag', 'Failed to set colorMode. Cause: %{public}s', (err as Error).message);
     }
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
+  }
+
+  /**
+   * 异步初始化缓存与本地数据库
+   * - CacheService 必须先于 AudioCacheService / ImageCacheService 等使用方调用
+   * - DatabaseService 同步歌单/收藏/历史本地副本
+   */
+  private async initAsyncResources(ctx: Context): Promise<void> {
+    try {
+      await CacheService.init(ctx)
+      hilog.info(DOMAIN, 'LiYang', 'CacheService initialized')
+    } catch (err) {
+      hilog.error(DOMAIN, 'LiYang', 'CacheService init failed: %{public}s', (err as Error).message)
+    }
+    try {
+      await DatabaseService.init(ctx)
+      hilog.info(DOMAIN, 'LiYang', 'DatabaseService initialized')
+    } catch (err) {
+      hilog.error(DOMAIN, 'LiYang', 'DatabaseService init failed: %{public}s', (err as Error).message)
+    }
   }
 
   onDestroy(): void {

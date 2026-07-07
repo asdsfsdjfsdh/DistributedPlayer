@@ -2,6 +2,11 @@ import { relationalStore } from '@kit.ArkData'
 
 /**
  * 歌曲数据契约（只读）
+ *
+ * lyricsUrl 为纯内存字段，不入本地数据库（不入 toValuesBucket/fromResultSet）：
+ *  - 缓存命中走 ${filesDir}/cache/lyrics/{songId}.lrc 文件
+ *  - 缓存未命中走后端 /api/songs/{id}/lyrics 接口（本期占位）
+ *  - 本地扫描歌曲（source=0）该字段恒为空
  */
 export interface SongData {
   readonly id: string
@@ -13,6 +18,7 @@ export interface SongData {
   readonly coverUrl: string
   readonly source: number
   readonly scanTime: number
+  readonly lyricsUrl: string
 }
 
 /**
@@ -31,6 +37,7 @@ export class Song implements SongData {
   private _coverUrl: string = ''
   private _source: number = 0
   private _scanTime: number = 0
+  private _lyricsUrl: string = ''
 
   get id(): string { return this._id }
   set id(value: string) { this._id = value }
@@ -59,6 +66,10 @@ export class Song implements SongData {
   get scanTime(): number { return this._scanTime }
   set scanTime(value: number) { this._scanTime = value }
 
+  /** 歌词文件 URL 或远端地址（纯内存, 不入库） */
+  get lyricsUrl(): string { return this._lyricsUrl }
+  set lyricsUrl(value: string) { this._lyricsUrl = value }
+
   /** 工厂方法：从部分数据创建实例 */
   static create(data: Partial<SongData>): Song {
     const song = new Song()
@@ -71,6 +82,7 @@ export class Song implements SongData {
     if (data.coverUrl !== undefined) { song.coverUrl = data.coverUrl }
     if (data.source !== undefined) { song.source = data.source }
     if (data.scanTime !== undefined) { song.scanTime = data.scanTime }
+    if (data.lyricsUrl !== undefined) { song.lyricsUrl = data.lyricsUrl }
     return song
   }
 
@@ -85,7 +97,8 @@ export class Song implements SongData {
       filePath: this._filePath,
       coverUrl: this._coverUrl,
       source: this._source,
-      scanTime: this._scanTime
+      scanTime: this._scanTime,
+      lyricsUrl: this._lyricsUrl
     }
   }
 
