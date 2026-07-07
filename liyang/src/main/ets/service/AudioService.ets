@@ -209,6 +209,8 @@ export class AudioService {
     try {
       if (AudioService.avPlayer !== null) {
         await AudioService.avPlayer.reset()
+        // reset() 会清空事件监听, 必须重新注册
+        AudioService.bindAVPlayerEvents()
       } else {
         AudioService.avPlayer = await media.createAVPlayer()
         AudioService.bindAVPlayerEvents()
@@ -238,6 +240,8 @@ export class AudioService {
         await AudioService.waitForState('initialized')
       }
       await AudioService.avPlayer.prepare()
+      // prepare() 返回后 AVPlayer 内部状态可能还未过渡到 prepared, 需等待回调
+      await AudioService.waitForState('prepared')
 
       const rawDur = AudioService.avPlayer.duration
       if (rawDur > 0) {
