@@ -332,11 +332,28 @@ backend/
 - [x] **缓存支持** — /lyrics 端点语义修正为返回 LRC 文本内容（兼容本地文件读取与远端 URL 占位）
 
 ### 第四阶段：后台管理页面
-- [ ] 管理员登录页 + 认证
-- [ ] 仪表盘页面
-- [ ] 用户管理页面
-- [ ] 歌曲管理页面
-- [ ] 歌单管理页面
+
+> 架构：传统 Thymeleaf 服务端渲染（非 SPA）+ Cookie JWT 管理员认证。
+> `/admin/**` 使用独立的 `SecurityFilterChain`（@Order(1)），启用 CSRF（`CookieCsrfTokenRepository`），
+> 认证由 `AdminAuthInterceptor` 读取 `admin_token` Cookie 校验（role=admin）。API 链保持 STATELESS 不受影响。
+
+- [x] JwtTokenProvider 增加 `generateAdminToken` / `getRoleFromToken` / `getUsernameFromToken`
+- [x] ResultCode 增加管理员错误码（3001 不存在 / 3002 密码错误 / 3003 无权限）
+- [x] SecurityConfig 拆分双 FilterChain：`/admin/**` 独立链（permitAll + CSRF），API 链维持原状
+- [x] AdminAuthInterceptor + WebMvcConfig（Cookie JWT 校验，排除 login/logout/静态资源）
+- [x] AdminService（登录验证、仪表盘统计聚合、用户封禁、歌曲 CRUD、歌单上下架）
+- [x] 控制器按功能拆分（与 `controller/api/` 一致）：
+  - AdminAuthController（GET/POST `/admin/login`、GET `/admin/logout`）
+  - AdminDashboardController（`/admin` 重定向、`/admin/index` 统计卡片）
+  - AdminUserController（`/admin/users` 列表 + 封禁/解封）
+  - AdminSongController（`/admin/songs` 列表 + 添加/编辑/删除）
+  - AdminPlaylistController（`/admin/playlists` 列表 + 上架/下架）
+- [x] Thymeleaf 模板：`fragments/admin-layout.html`（head/sidebar/topbar/scripts 片段）
+  + `admin/login|index|users|songs|playlists.html`
+- [x] 静态资源：`static/admin/css/admin.css`（映射 `/admin/css/admin.css`，由 admin 链放行）
+
+> 登录凭证：`admin` / `123456`（V1__init.sql 种子 BCrypt hash 实际对应 `123456`）。
+> CSRF：Thymeleaf `th:action` 表单经 Spring `CsrfRequestDataValueProcessor` 自动注入 `_csrf` 隐藏域，无需额外依赖，已实测通过。
 
 ### 第五阶段：联调与优化
 - [ ] 与鸿蒙 App API 联调

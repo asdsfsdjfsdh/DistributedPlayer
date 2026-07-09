@@ -1,0 +1,48 @@
+/* 悦音后台管理 - 暗色侧边栏 + 浅色内容区 */
+
+.admin-sidebar {
+    width: 220px;
+    min-width: 220px;
+    min-height: 100vh;
+    background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+}
+
+.admin-sidebar .admin-brand {
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+.admin-sidebar .nav-link {
+    color: #b0b8c8;
+    border-radius: 8px;
+    padding: 10px 14px;
+    transition: 0.2s;
+}
+
+.admin-sidebar .nav-link:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.admin-sidebar .nav-link.active {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+    font-weight: 500;
+}
+
+.admin-topbar {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+/* 分页 */
+.pagination .page-link {
+    color: #333;
+    border-radius: 6px;
+    margin: 0 2px;
+}
+
+.pagination .active .page-link {
+    background-color: #1a1a2e;
+    border-color: #1a1a2e;
+}

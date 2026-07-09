@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head th:replace="~{fragments/admin-layout :: head}"></head>
+<body>
+<div class="d-flex min-vh-100">
+    <nav th:replace="~{fragments/admin-layout :: sidebar}"></nav>
+    <div class="flex-grow-1 d-flex flex-column">
+        <header class="admin-topbar bg-white px-4 py-2 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="mb-0" th:text="${pageTitle}"></h5>
+            <span class="text-muted">欢迎, <strong th:text="${adminUsername}">admin</strong></span>
+        </header>
+        <main class="flex-grow-1 p-4 bg-light">
+            <div class="row g-4">
+                <div class="col-md-3">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body text-center">
+                            <i class="bi bi-people display-5 text-primary"></i>
+                            <h3 class="mt-2" th:text="${stats.userCount}">0</h3>
+                            <p class="text-muted mb-0">用户总数</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body text-center">
+                            <i class="bi bi-music-note-list display-5 text-success"></i>
+                            <h3 class="mt-2" th:text="${stats.songCount}">0</h3>
+                            <p class="text-muted mb-0">歌曲总数</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body text-center">
+                            <i class="bi bi-collection display-5 text-warning"></i>
+                            <h3 class="mt-2" th:text="${stats.playlistCount}">0</h3>
+                            <p class="text-muted mb-0">歌单总数</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body text-center">
+                            <i class="bi bi-person-plus display-5 text-info"></i>
+                            <h3 class="mt-2" th:text="${stats.todayUsers}">0</h3>
+                            <p class="text-muted mb-0">今日新增用户</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/admin-layout :: scripts}"></div>
+</body>
+</html>

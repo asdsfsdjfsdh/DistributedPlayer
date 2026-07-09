@@ -31,7 +31,12 @@ public enum ResultCode {
     PLAYLIST_SONG_NOT_FOUND(2005, "歌单中无此歌曲"),
 
     // 收藏相关
-    FAVORITE_NOT_FOUND(2006, "收藏记录不存在");
+    FAVORITE_NOT_FOUND(2006, "收藏记录不存在"),
+
+    // 管理员相关
+    ADMIN_NOT_FOUND(3001, "管理员不存在"),
+    ADMIN_PASSWORD_ERROR(3002, "管理员密码错误"),
+    ADMIN_UNAUTHORIZED(3003, "无管理员权限");
 
     private final int code;
     private final String message;

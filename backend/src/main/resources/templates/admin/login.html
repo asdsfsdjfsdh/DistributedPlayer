@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head th:replace="~{fragments/admin-layout :: head}"></head>
+<body class="bg-light d-flex align-items-center justify-content-center min-vh-100">
+<div class="card shadow" style="max-width: 400px; width: 100%;">
+    <div class="card-body p-4">
+        <h4 class="text-center mb-4">悦音管理后台</h4>
+        <div th:if="${error}" class="alert alert-danger py-2" th:text="${error}"></div>
+        <form th:action="@{/admin/login}" method="post">
+            <div class="mb-3">
+                <label for="username" class="form-label">管理员账号</label>
+                <input type="text" class="form-control" id="username" name="username" required autofocus/>
+            </div>
+            <div class="mb-3">
+                <label for="password" class="form-label">密码</label>
+                <input type="password" class="form-control" id="password" name="password" required/>
+            </div>
+            <button type="submit" class="btn btn-dark w-100">登 录</button>
+        </form>
+    </div>
+</div>
+</body>
+</html>

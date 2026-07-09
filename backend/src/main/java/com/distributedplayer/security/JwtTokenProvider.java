@@ -47,11 +47,42 @@ public class JwtTokenProvider {
     }
 
     /**
+     * 生成管理员 JWT Token（payload 含 adminId 与 role=admin）
+     */
+    public String generateAdminToken(Long adminId, String username) {
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + expiration);
+
+        return Jwts.builder()
+                .subject(username)
+                .claim("adminId", adminId)
+                .claim("role", "admin")
+                .issuedAt(now)
+                .expiration(expiryDate)
+                .signWith(secretKey)
+                .compact();
+    }
+
+    /**
      * 从 Token 中获取用户ID
      */
     public Long getUserIdFromToken(String token) {
         Claims claims = parseToken(token);
         return claims.get("userId", Long.class);
+    }
+
+    /**
+     * 从 Token 中获取角色（管理员 Token 为 admin）
+     */
+    public String getRoleFromToken(String token) {
+        return parseToken(token).get("role", String.class);
+    }
+
+    /**
+     * 从 Token 中获取 subject（管理员 Token 为 username）
+     */
+    public String getUsernameFromToken(String token) {
+        return parseToken(token).getSubject();
     }
 
     /**

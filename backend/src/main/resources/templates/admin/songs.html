@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
+<head th:replace="~{fragments/admin-layout :: head}"></head>
+<body>
+<div class="d-flex min-vh-100">
+    <nav th:replace="~{fragments/admin-layout :: sidebar}"></nav>
+    <div class="flex-grow-1 d-flex flex-column">
+        <header class="admin-topbar bg-white px-4 py-2 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="mb-0" th:text="${pageTitle}"></h5>
+            <span class="text-muted">欢迎, <strong th:text="${adminUsername}">admin</strong></span>
+        </header>
+        <main class="flex-grow-1 p-4 bg-light">
+            <div th:if="${success}" class="alert alert-success py-2" th:text="${success}"></div>
+            <div th:if="${error}" class="alert alert-danger py-2" th:text="${error}"></div>
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <form class="d-flex" th:action="@{/admin/songs}" method="get">
+                    <input class="form-control form-control-sm me-2" type="search" name="keyword"
+                           th:value="${keyword}" placeholder="搜索标题/歌手/专辑"/>
+                    <button class="btn btn-outline-dark btn-sm" type="submit">搜索</button>
+                </form>
+                <button class="btn btn-dark btn-sm" data-bs-toggle="modal" data-bs-target="#addSongModal">
+                    <i class="bi bi-plus-lg"></i> 添加歌曲
+                </button>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>标题</th>
+                            <th>歌手</th>
+                            <th>专辑</th>
+                            <th>状态</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="song : ${songs}">
+                            <td th:text="${song.id}"></td>
+                            <td th:text="${song.title}"></td>
+                            <td th:text="${song.artist} ?: '-'"></td>
+                            <td th:text="${song.album} ?: '-'"></td>
+                            <td>
+                                <span th:if="${song.status == 0}" class="badge bg-success">正常</span>
+                                <span th:if="${song.status == 1}" class="badge bg-danger">已下架</span>
+                            </td>
+                            <td th:text="${#temporals.format(song.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="modal"
+                                        th:attr="data-bs-target='#editSongModal' + ${song.id}">编辑</button>
+                                <form th:action="@{/admin/songs/{id}/delete(id=${song.id})}" method="post" class="d-inline"
+                                      onsubmit="return confirm('确定删除该歌曲吗？')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div th:if="${pages > 1}" class="mt-4 d-flex justify-content-center">
+                <nav>
+                    <ul class="pagination pagination-sm">
+                        <li th:classappend="${current <= 1} ? 'disabled'" class="page-item">
+                            <a class="page-link" th:href="@{/admin/songs(page=${current - 1}, keyword=${keyword})}">上一页</a>
+                        </li>
+                        <li th:each="p : ${#numbers.sequence(1, pages)}" th:classappend="${p == current} ? 'active'" class="page-item">
+                            <a class="page-link" th:href="@{/admin/songs(page=${p}, keyword=${keyword})}" th:text="${p}"></a>
+                        </li>
+                        <li th:classappend="${current >= pages} ? 'disabled'" class="page-item">
+                            <a class="page-link" th:href="@{/admin/songs(page=${current + 1}, keyword=${keyword})}">下一页</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+
+            <!-- 添加歌曲 Modal -->
+            <div class="modal fade" id="addSongModal" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form th:action="@{/admin/songs/add}" method="post">
+                            <div class="modal-header">
+                                <h5 class="modal-title">添加歌曲</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-2">
+                                    <label class="form-label">歌曲唯一ID</label>
+                                    <input type="text" class="form-control form-control-sm" name="songId" required/>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">标题</label>
+                                    <input type="text" class="form-control form-control-sm" name="title" required/>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">歌手</label>
+                                    <input type="text" class="form-control form-control-sm" name="artist" required/>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">专辑</label>
+                                    <input type="text" class="form-control form-control-sm" name="album"/>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">时长 (秒)</label>
+                                    <input type="number" class="form-control form-control-sm" name="duration"/>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">封面URL</label>
+                                    <input type="text" class="form-control form-control-sm" name="coverUrl"/>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">播放URL</label>
+                                    <input type="text" class="form-control form-control-sm" name="playUrl"/>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">取消</button>
+                                <button type="submit" class="btn btn-sm btn-dark">确认添加</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 编辑歌曲 Modals -->
+            <th:block th:each="song : ${songs}">
+                <div class="modal fade" th:id="'editSongModal' + ${song.id}" tabindex="-1">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <form th:action="@{/admin/songs/{id}/edit(id=${song.id})}" method="post">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">编辑歌曲</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-2">
+                                        <label class="form-label">标题</label>
+                                        <input type="text" class="form-control form-control-sm" name="title"
+                                               th:value="${song.title}" required/>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">歌手</label>
+                                        <input type="text" class="form-control form-control-sm" name="artist"
+                                               th:value="${song.artist}" required/>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">专辑</label>
+                                        <input type="text" class="form-control form-control-sm" name="album"
+                                               th:value="${song.album}"/>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">时长 (秒)</label>
+                                        <input type="number" class="form-control form-control-sm" name="duration"
+                                               th:value="${song.duration}"/>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">封面URL</label>
+                                        <input type="text" class="form-control form-control-sm" name="coverUrl"
+                                               th:value="${song.coverUrl}"/>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">播放URL</label>
+                                        <input type="text" class="form-control form-control-sm" name="playUrl"
+                                               th:value="${song.playUrl}"/>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">取消</button>
+                                    <button type="submit" class="btn btn-sm btn-dark">保存</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </th:block>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/admin-layout :: scripts}"></div>
+</body>
+</html>
