@@ -118,12 +118,19 @@ liyang/src/main/ets/
 - [x] **代码重构**：MainPage 拆分为 HomeTab / ProfileTab / DrawerPanel / TabNavBar
 
 ### 第三阶段：在线功能 P1
-- [ ] 在线歌单请求（NetworkService + 公开音乐API）
-- [ ] 收藏管理（本地 + 云端双向同步）
-- [ ] 歌单创建/编辑
-- [ ] 搜索功能（本地过滤 + 在线搜索）
-- [ ] 播放历史记录
-- [ ] UserProfilePage 个人中心编辑
+- [x] 在线歌单请求（NetworkService + 后端 API，三种类型歌单体系）
+- [x] 收藏管理（本地 + 云端双向同步）
+- [x] 歌单创建/编辑
+- [x] 搜索功能（本地过滤 + 在线搜索：歌曲/歌手/歌单/用户四类分页）
+- [x] **搜索关注增强** — 用户搜索结果一键关注/取关 + isFollowing 状态（后端可选认证）
+- [x] 播放历史记录
+- [x] UserProfilePage 个人中心编辑
+- [x] **关注系统** — 关注/粉丝列表页（FollowingPage / FollowersPage）
+- [x] **排行榜** — 首页排行榜卡片（后端 Ranking + 定时刷新）
+- [x] **歌单收藏** — 公共歌单收藏/取消（PlaylistFavorite）
+- [x] **等级系统** — LevelPage（听歌时长阶梯等级）
+- [x] **评论功能** — 歌单/单曲评论（CommentPage：发表/列表/删自己，多态 target，后端 V8）
+- [x] **迷你播放栏重设计** — 模糊封面背景 + 5键金黑控制区（收藏/上下曲/暂停/歌词）
 - [x] **缓存机制** — 封面磁盘缓存（CachedImage 组件，覆盖播放页/歌单详情/搜索页/头像）
 - [x] **缓存机制** — 在线音频影子下载 + 二播本地命中（AudioCacheService + Range 分块）
 - [x] **缓存机制** — 歌词加载入口统一（LyricsCacheService, 后端 /lyrics 联调待 Phase E2）
@@ -131,9 +138,9 @@ liyang/src/main/ets/
 - [x] **缓存机制** — 后端 /api/songs/{id}/meta 元数据接口（SongMetaVO + 歌词端点语义修正）
 
 ### 第四阶段：鸿蒙特色 P2
+- [x] 后台播放（AVSession / 通知栏常驻控制）
 - [ ] 分布式流转（设备发现 + continuationManager）
 - [ ] 服务卡片（FormExtensionAbility）
-- [ ] 后台播放（AVSession / 通知栏常驻控制）
 - [ ] 倍速播放控制
 
 ---
