@@ -5,6 +5,8 @@
  * 其中功能列表第三组含「清理缓存」入口, 异步刷新缓存大小显示, 点击确认后清空。
  */
 import { CacheService } from '../service/CacheService'
+import { SleepTimerService } from '../service/SleepTimerService'
+import { SleepTimerDialog } from './SleepTimerDialog'
 import { promptAction } from '@kit.ArkUI'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 
@@ -28,10 +30,21 @@ export struct DrawerPanel {
   @Prop open: boolean = false
   onClose: () => void = () => {}
   onNavigateToFavorites: () => void = () => {}
+  onNavigateToHistory: () => void = () => {}
   onNavigateToProfile: () => void = () => {}
   onLogout: () => void = () => {}
 
   @State cacheSizeText: string = '0 KB'
+  @State sleepTimerLabel: string = ''
+
+  private sleepDialogController: CustomDialogController = new CustomDialogController({
+    builder: SleepTimerDialog({
+      onSelect: (minutes: number): void => { this.onSleepTimerSelect(minutes) }
+    }),
+    autoCancel: true,
+    alignment: DialogAlignment.Center,
+    customStyle: true
+  })
 
   private drawerGroups: DrawerGroup[] = [
     {
@@ -44,7 +57,7 @@ export struct DrawerPanel {
     },
     {
       items: [
-        { icon: $rawfile('icon_music.svg'), label: '最近播放', subtext: '共128首' },
+        { icon: $rawfile('icon_music.svg'), label: '最近播放' },
         { icon: $rawfile('icon_heart_outline.svg'), label: '我的收藏' },
         { icon: $rawfile('icon_music.svg'), label: '定时关闭' },
       ]
@@ -62,6 +75,31 @@ export struct DrawerPanel {
 
   aboutToAppear(): void {
     this.refreshCacheSize()
+    this.syncSleepTimerLabel()
+  }
+
+  /** 同步定时器状态到「定时关闭」条目 */
+  private syncSleepTimerLabel(): void {
+    const m = SleepTimerService.getMinutes()
+    this.sleepTimerLabel = m > 0 ? m.toString() + '分钟' : ''
+  }
+
+  /** 弹出定时选择弹窗（App 深色风格） */
+  private onSleepTimerClick(): void {
+    this.sleepDialogController.open()
+  }
+
+  /** 定时选择结果处理（0=取消） */
+  private onSleepTimerSelect(minutes: number): void {
+    if (minutes <= 0) {
+      SleepTimerService.cancel()
+      this.sleepTimerLabel = ''
+      promptAction.showToast({ message: '已关闭定时' })
+    } else {
+      SleepTimerService.setTimer(minutes)
+      this.sleepTimerLabel = minutes.toString() + '分钟'
+      promptAction.showToast({ message: '将在 ' + minutes.toString() + ' 分钟后暂停播放' })
+    }
   }
 
   /** 异步拉取缓存大小, 展示为 "1.2 GB" / "45 MB" / "0 KB" */
@@ -320,6 +358,10 @@ export struct DrawerPanel {
               if (this.cacheSizeText.length > 0) {
                 Text(this.cacheSizeText).fontSize(13).fontColor('#999999')
               }
+            } else if (item.label === '定时关闭') {
+              if (this.sleepTimerLabel.length > 0) {
+                Text(this.sleepTimerLabel).fontSize(13).fontColor('#C4A88C')
+              }
             } else if (item.subtext !== undefined) {
               Text(item.subtext!)
                 .fontSize(13).fontColor('#999999')
@@ -334,6 +376,11 @@ export struct DrawerPanel {
             } else if (item.label === '我的收藏') {
               this.onClose()
               this.onNavigateToFavorites()
+            } else if (item.label === '最近播放') {
+              this.onClose()
+              this.onNavigateToHistory()
+            } else if (item.label === '定时关闭') {
+              this.onSleepTimerClick()
             }
           })
         })

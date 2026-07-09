@@ -1,6 +1,5 @@
 package com.distributedplayer.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.distributedplayer.model.entity.PlayHistory;
 import com.distributedplayer.model.entity.Song;
@@ -27,17 +26,16 @@ public class HistoryService {
     }
 
     /**
-     * 分页查询用户播放历史（按播放时间倒序）
+     * 分页查询用户播放历史（按歌曲去重，保留每首最近一次，按播放时间倒序）
      */
     public Page<Map<String, Object>> listByUser(Long userId, int page, int size) {
-        Page<PlayHistory> pageParam = new Page<>(page, size);
-        Page<PlayHistory> result = historyMapper.selectPage(pageParam,
-                new LambdaQueryWrapper<PlayHistory>()
-                        .eq(PlayHistory::getUserId, userId)
-                        .orderByDesc(PlayHistory::getPlayedAt));
+        int offset = (page - 1) * size;
+        List<Map<String, Object>> rows = historyMapper.recentDistinctSongs(userId, offset, size);
+        long total = historyMapper.countDistinctSongs(userId);
 
-        List<Long> songIds = result.getRecords().stream()
-                .map(PlayHistory::getSongId).distinct().collect(Collectors.toList());
+        List<Long> songIds = rows.stream()
+                .map(r -> ((Number) r.get("songId")).longValue())
+                .collect(Collectors.toList());
 
         Map<Long, Song> songMap = new HashMap<>();
         if (!songIds.isEmpty()) {
@@ -45,17 +43,22 @@ public class HistoryService {
         }
 
         List<Map<String, Object>> records = new ArrayList<>();
-        for (PlayHistory h : result.getRecords()) {
+        for (Map<String, Object> row : rows) {
+            Long sid = ((Number) row.get("songId")).longValue();
+            Song song = songMap.get(sid);
+            if (song == null) {
+                continue;
+            }
             Map<String, Object> item = new LinkedHashMap<>();
-            item.put("id", h.getId());
-            item.put("progress", h.getProgress());
-            item.put("playedAt", h.getPlayedAt());
-            item.put("song", songMap.get(h.getSongId()));
+            item.put("id", sid);
+            item.put("progress", 0);
+            item.put("playedAt", row.get("playedAt"));
+            item.put("song", song);
             records.add(item);
         }
 
         Page<Map<String, Object>> response = new Page<>(page, size);
-        response.setTotal(result.getTotal());
+        response.setTotal(total);
         response.setRecords(records);
         return response;
     }

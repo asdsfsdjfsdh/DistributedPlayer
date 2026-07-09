@@ -7,6 +7,7 @@ import { PlaylistDrawer } from '../components/PlaylistDrawer'
 import { CachedImage } from '../components/CachedImage'
 import { NetworkService, SearchResultData, SongSearchItem, PlaylistSearchItem, UserSearchItem, ArtistSearchItem, RankingData, RankingItemData } from '../service/NetworkService'
 import { AudioService } from '../service/AudioService'
+import { SearchHistoryService } from '../service/SearchHistoryService'
 import { AppConfig } from '../common/AppConfig'
 import { Song } from '../model/Song'
 import { promptAction } from '@kit.ArkUI'
@@ -31,9 +32,9 @@ export struct SearchPage {
   @State rankings: RankingCardData[] = []
   @State rankingsLoading: boolean = true
   @State followedUserIds: number[] = []
+  @State searchHistory: string[] = []
   private followBusy: boolean = false
   private searchKeyword: string = ''
-  private readonly historyTags: string[] = ['杨坤', '周杰伦', '晴天', '七里香', '青花瓷', '错位时空']
   private readonly quickEntryList: QuickEntryData[] = [
     { label: '歌手', icon: $rawfile('icon_singer.svg') },
     { label: '曲风', icon: $rawfile('icon_genre.svg') },
@@ -47,7 +48,14 @@ export struct SearchPage {
     { title: '民谣现场', subtitle: '不插电精选' }, { title: '日韩风向', subtitle: 'J-POP / K-POP' }
   ]
 
-  aboutToAppear(): void { this.loadRankings() }
+  aboutToAppear(): void {
+    this.loadRankings()
+    this.loadSearchHistory()
+  }
+
+  private async loadSearchHistory(): Promise<void> {
+    this.searchHistory = await SearchHistoryService.getHistory()
+  }
 
   private async loadRankings(): Promise<void> {
     this.rankingsLoading = true
@@ -77,7 +85,18 @@ export struct SearchPage {
     const kw = keyword.trim(); if (kw.length === 0) return
     this.searchKeyword = kw; this.searching = true; this.searched = true; this.categoryTab = 0
     this.songsPage = 1; this.artistsPage = 1; this.playlistsPage = 1; this.usersPage = 1
+    this.recordHistory(kw)
     this.fetchSearch(1, 1, 1, 1)
+  }
+
+  private async recordHistory(keyword: string): Promise<void> {
+    this.searchHistory = await SearchHistoryService.add(keyword)
+  }
+
+  private async clearSearchHistory(): Promise<void> {
+    await SearchHistoryService.clear()
+    this.searchHistory = []
+    promptAction.showToast({ message: '历史已清空' })
   }
 
   private async fetchSearch(sp: number, ap: number, pp: number, up: number): Promise<void> {
@@ -422,20 +441,22 @@ export struct SearchPage {
   @Builder
   buildSearchHistory() {
     Column() {
-      Row() {
-        Text('搜索历史').fontSize(17).fontWeight(600).fontColor('#FFFFFF')
-        Blank()
-        Image($rawfile('icon_trash.svg')).width(20).height(20).fillColor('rgba(255,255,255,0.5)').onClick(() => promptAction.showToast({ message: '历史已清空' }))
-      }.width('100%').padding({ left: 16, right: 16 })
-      Flex({ wrap: FlexWrap.Wrap }) {
-        ForEach(this.historyTags, (tag: string, idx: number) => {
-          Text(tag).fontSize(14).fontColor('rgba(255,255,255,0.9)').height(32).padding({ left: 14, right: 14 }).borderRadius(16)
-            .backgroundColor('rgba(255,255,255,0.08)').margin({ right: idx < this.historyTags.length - 1 ? 10 : 0, bottom: 12 })
-            .onClick(() => { this.searchText = tag; this.doSearch(tag) })
-        })
-        Image($rawfile('icon_arrow_down.svg')).width(16).height(16).fillColor('rgba(255,255,255,0.5)').margin({ bottom: 12 })
-      }.width('100%').padding({ left: 16, right: 16, top: 16 })
-    }.width('100%').margin({ bottom: 28 })
+      if (this.searchHistory.length > 0) {
+        Row() {
+          Text('搜索历史').fontSize(17).fontWeight(600).fontColor('#FFFFFF')
+          Blank()
+          Image($rawfile('icon_trash.svg')).width(20).height(20).fillColor('rgba(255,255,255,0.5)')
+            .onClick(() => { this.clearSearchHistory() })
+        }.width('100%').padding({ left: 16, right: 16 })
+        Flex({ wrap: FlexWrap.Wrap }) {
+          ForEach(this.searchHistory, (tag: string, idx: number) => {
+            Text(tag).fontSize(14).fontColor('rgba(255,255,255,0.9)').height(32).padding({ left: 14, right: 14 }).borderRadius(16)
+              .backgroundColor('rgba(255,255,255,0.08)').margin({ right: idx < this.searchHistory.length - 1 ? 10 : 0, bottom: 12 })
+              .onClick(() => { this.searchText = tag; this.doSearch(tag) })
+          }, (tag: string) => tag)
+        }.width('100%').padding({ left: 16, right: 16, top: 16 })
+      }
+    }.width('100%').margin({ bottom: this.searchHistory.length > 0 ? 28 : 0 })
   }
 
   @Builder

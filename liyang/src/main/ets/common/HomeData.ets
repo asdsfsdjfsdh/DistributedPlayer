@@ -12,6 +12,8 @@ export interface FeatureCardData {
   icon: Resource
   playlistId?: number
   coverUrl?: string
+  /** 特殊动作标识，如 'roaming'=私人漫游（播放最近听的十首歌） */
+  action?: string
 }
 
 export interface RecommendSongData {
@@ -60,7 +62,7 @@ export class HomeData {
   static getFeatureCards(): FeatureCardData[] {
     return [
       { title: '热门推荐', subtitle: '为你精选好歌', bgColor: '#EC4141', icon: $rawfile('icon_music.svg'), playlistId: 1 },
-      { title: '私人漫游', subtitle: '发现更多音乐', bgColor: '#4A90D9', icon: $rawfile('icon_music.svg') },
+      { title: '私人漫游', subtitle: '最近听的十首歌', bgColor: '#4A90D9', icon: $rawfile('icon_music.svg'), action: 'roaming' },
       { title: '雷达歌单', subtitle: '探索音乐新世界', bgColor: '#7B68EE', icon: $rawfile('icon_music.svg') },
       { title: '排行榜', subtitle: '热门榜单TOP50', bgColor: '#E67E22', icon: $rawfile('icon_music.svg') },
       { title: '新歌速递', subtitle: '本周最新上线', bgColor: '#2ECC71', icon: $rawfile('icon_music.svg'), playlistId: 2 },

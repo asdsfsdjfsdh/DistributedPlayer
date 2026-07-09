@@ -33,7 +33,7 @@ import { CommentPage } from '../pages/CommentPage'
 import { DrawerPanel } from '../components/DrawerPanel'
 import { PlaylistDrawer } from '../components/PlaylistDrawer'
 import { PlaylistManageDrawer } from '../components/PlaylistManageDrawer'
-import { NetworkService, RecommendSongApiData, UserProfileApiData } from '../service/NetworkService'
+import { NetworkService, RecommendSongApiData, UserProfileApiData, HistoryRecordData } from '../service/NetworkService'
 import { AppConfig } from '../common/AppConfig'
 import { AudioService } from '../service/AudioService'
 
@@ -189,6 +189,7 @@ export struct MainPage {
           open: this.drawerOpen,
           onClose: () => { this.closeDrawer() },
           onNavigateToFavorites: () => { this.navPathStack.pushPathByName('FavoritesPage', '') },
+          onNavigateToHistory: () => { this.navPathStack.pushPathByName('HistoryPage', '') },
           onNavigateToProfile: () => { this.navPathStack.pushPathByName('UserProfilePage', '') },
           onLogout: () => { this.onLogout() }
         })
@@ -347,8 +348,42 @@ export struct MainPage {
       },
       onFollowSong: (backendId: number) => {
         this.toggleFollowSong(backendId)
+      },
+      onPersonalRoaming: () => {
+        this.startPersonalRoaming()
       }
     })
+  }
+
+  /** 私人漫游 — 播放用户最近听的十首歌 */
+  private async startPersonalRoaming(): Promise<void> {
+    try {
+      const resp = await NetworkService.getHistory(1, 10)
+      if (!resp || resp.code !== 200 || !resp.data || resp.data.records.length === 0) {
+        promptAction.showToast({ message: '暂无播放记录，先听几首歌吧' })
+        return
+      }
+      const songList: Song[] = resp.data.records.map((r: HistoryRecordData) => {
+        const s = r.song
+        const streamUrl = `${AppConfig.apiBaseUrl}/api/songs/${s.id}/stream.mp3`
+        const coverUrl = s.coverUrl || `${AppConfig.apiBaseUrl}/api/songs/${s.id}/cover`
+        return Song.create({
+          id: `online_${s.id}`,
+          title: s.title,
+          artist: s.artist || '未知',
+          album: s.album || '',
+          duration: (s.duration || 0) * 1000,
+          filePath: streamUrl,
+          coverUrl: coverUrl,
+          source: 1,
+          scanTime: Date.now()
+        })
+      })
+      AudioService.setPlaylist(songList, 0)
+      this.navPathStack.pushPathByName('PlayerPage', '')
+    } catch (e) {
+      promptAction.showToast({ message: '加载失败，请稍后重试' })
+    }
   }
 
   @Builder

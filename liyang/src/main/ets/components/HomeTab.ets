@@ -22,6 +22,7 @@ export struct HomeTab {
   onNavigateToPlaylist: (playlistId: number) => void = () => {}
   onPlaySong: (song: RecommendSongData) => void = () => {}
   onFollowSong: (backendId: number) => void = () => {}
+  onPersonalRoaming: () => void = () => {}
 
   build() {
     Stack({ alignContent: Alignment.Top }) {
@@ -76,7 +77,9 @@ export struct HomeTab {
               icon: card.icon,
               coverUrl: card.coverUrl ?? '',
               onCardClick: () => {
-                if (card.playlistId !== undefined) {
+                if (card.action === 'roaming') {
+                  this.onPersonalRoaming()
+                } else if (card.playlistId !== undefined) {
                   this.onNavigateToPlaylist(card.playlistId)
                 } else {
                   promptAction.showToast({ message: card.title + '（即将上线）' })
