@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @Tag(name = "歌单模块", description = "歌单CRUD、添加/移除歌曲")
@@ -112,6 +113,46 @@ public class PlaylistController {
         boolean ok = playlistService.removeSong(id, userDetails.getUserId(), songId);
         if (!ok) {
             return Result.error(ResultCode.PLAYLIST_SONG_NOT_FOUND);
+        }
+        return Result.success();
+    }
+
+    // ==================== 我的歌单 & 收藏 ====================
+
+    @Operation(summary = "我的歌单（默认+自建）")
+    @GetMapping("/my")
+    public Result<List<Map<String, Object>>> myPlaylists(
+            @AuthenticationPrincipal UserDetailsImpl userDetails) {
+        return Result.success(playlistService.getUserPlaylists(userDetails.getUserId()));
+    }
+
+    @Operation(summary = "收藏的歌单列表")
+    @GetMapping("/favorites")
+    public Result<List<Map<String, Object>>> favoritePlaylists(
+            @AuthenticationPrincipal UserDetailsImpl userDetails) {
+        return Result.success(playlistService.getFavoritePlaylists(userDetails.getUserId()));
+    }
+
+    @Operation(summary = "收藏歌单")
+    @PostMapping("/{id}/favorite")
+    public Result<Void> favorite(
+            @AuthenticationPrincipal UserDetailsImpl userDetails,
+            @PathVariable Long id) {
+        boolean ok = playlistService.favoritePlaylist(userDetails.getUserId(), id);
+        if (!ok) {
+            return Result.error(ResultCode.PLAYLIST_NOT_FOUND);
+        }
+        return Result.success();
+    }
+
+    @Operation(summary = "取消收藏歌单")
+    @DeleteMapping("/{id}/favorite")
+    public Result<Void> unfavorite(
+            @AuthenticationPrincipal UserDetailsImpl userDetails,
+            @PathVariable Long id) {
+        boolean ok = playlistService.unfavoritePlaylist(userDetails.getUserId(), id);
+        if (!ok) {
+            return Result.error(ResultCode.PLAYLIST_NOT_FOUND);
         }
         return Result.success();
     }

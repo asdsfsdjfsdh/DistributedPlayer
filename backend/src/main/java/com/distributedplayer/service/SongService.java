@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.distributedplayer.model.entity.Song;
+import com.distributedplayer.model.vo.SongListItemVO;
 import com.distributedplayer.model.vo.SongMetaVO;
+import com.distributedplayer.model.vo.SongSearchVO;
 import com.distributedplayer.repository.SongMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,10 +44,56 @@ public class SongService {
         LambdaQueryWrapper<Song> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(Song::getStatus, 0);
         if (keyword != null && !keyword.isBlank()) {
-            wrapper.and(w -> w.like(Song::getTitle, keyword).or().like(Song::getArtist, keyword));
+            wrapper.and(w -> w.like(Song::getTitle, keyword)
+                    .or().like(Song::getArtist, keyword)
+                    .or().like(Song::getAlbum, keyword));
         }
         wrapper.orderByDesc(Song::getCreatedAt);
         return songMapper.selectPage(pageParam, wrapper);
+    }
+
+    /**
+     * 搜索歌曲（title + artist + album），返回 SongSearchVO 分页
+     */
+    public Map<String, Object> search(String keyword, int page, int size) {
+        Page<Song> songPage = list(keyword, page, size);
+        List<SongSearchVO> vos = songPage.getRecords().stream()
+                .map(s -> new SongSearchVO(s.getId(), s.getTitle(), s.getArtist(),
+                        s.getAlbum(), s.getDuration(), s.getCoverUrl()))
+                .collect(java.util.stream.Collectors.toList());
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("records", vos);
+        result.put("total", songPage.getTotal());
+        result.put("current", songPage.getCurrent());
+        result.put("pages", songPage.getPages());
+        return result;
+    }
+
+    /**
+     * 搜索歌手（按 artist 字段聚合去重）
+     */
+    public Map<String, Object> searchArtists(String keyword, int page, int size) {
+        int offset = (page - 1) * size;
+        var rows = songMapper.searchArtists(keyword, offset, size);
+        int total = songMapper.countArtists(keyword);
+        int pages = total == 0 ? 0 : (int) Math.ceil((double) total / size);
+
+        List<Map<String, Object>> vos = new ArrayList<>();
+        for (var row : rows) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("name", row.get("artist").toString());
+            item.put("songCount", Integer.parseInt(row.get("songCount").toString()));
+            item.put("coverUrl", row.get("coverUrl") != null ? row.get("coverUrl").toString() : "");
+            vos.add(item);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("records", vos);
+        result.put("total", total);
+        result.put("current", page);
+        result.put("pages", pages);
+        return result;
     }
 
     /**
@@ -230,5 +278,19 @@ public class SongService {
         result.put("type", 1);
         result.put("songs", songs);
         return result;
+    }
+
+    /**
+     * 随机推荐 N 首可用歌曲
+     */
+    public java.util.List<SongListItemVO> getRandomSongs(int count) {
+        QueryWrapper<Song> wrapper = new QueryWrapper<>();
+        wrapper.eq("status", 0)
+               .isNotNull("file_path")
+               .ne("file_path", "")
+               .last("ORDER BY RAND() LIMIT " + count);
+        return songMapper.selectList(wrapper).stream()
+                .map(SongListItemVO::from)
+                .collect(java.util.stream.Collectors.toList());
     }
 }

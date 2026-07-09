@@ -33,6 +33,10 @@ public enum ResultCode {
     // 收藏相关
     FAVORITE_NOT_FOUND(2006, "收藏记录不存在"),
 
+    // 评论相关
+    COMMENT_NOT_FOUND(2007, "评论不存在"),
+    COMMENT_DENIED(2008, "无权删除该评论"),
+
     // 管理员相关
     ADMIN_NOT_FOUND(3001, "管理员不存在"),
     ADMIN_PASSWORD_ERROR(3002, "管理员密码错误"),

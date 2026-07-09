@@ -20,10 +20,13 @@ public class FavoriteService {
 
     private final FavoriteMapper favoriteMapper;
     private final SongMapper songMapper;
+    private final PlaylistService playlistService;
 
-    public FavoriteService(FavoriteMapper favoriteMapper, SongMapper songMapper) {
+    public FavoriteService(FavoriteMapper favoriteMapper, SongMapper songMapper,
+                           PlaylistService playlistService) {
         this.favoriteMapper = favoriteMapper;
         this.songMapper = songMapper;
+        this.playlistService = playlistService;
     }
 
     /**
@@ -65,6 +68,7 @@ public class FavoriteService {
         favorite.setUserId(userId);
         favorite.setSongId(songId);
         favoriteMapper.insert(favorite);
+        playlistService.addSongToDefaultPlaylist(userId, songId);
     }
 
     /**
@@ -75,6 +79,9 @@ public class FavoriteService {
                 new LambdaQueryWrapper<Favorite>()
                         .eq(Favorite::getUserId, userId)
                         .eq(Favorite::getSongId, songId));
+        if (deleted > 0) {
+            playlistService.removeSongFromDefaultPlaylist(userId, songId);
+        }
         return deleted > 0;
     }
 }

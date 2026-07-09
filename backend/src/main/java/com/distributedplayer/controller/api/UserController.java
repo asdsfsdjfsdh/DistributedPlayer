@@ -25,21 +25,30 @@ public class UserController {
         this.userService = userService;
     }
 
-    @Operation(summary = "获取当前用户资料")
+    @Operation(summary = "获取当前用户资料（含统计）")
     @GetMapping("/profile")
     public Result<Map<String, Object>> getProfile(@AuthenticationPrincipal UserDetailsImpl userDetails) {
         User user = userService.getUserById(userDetails.getUserId());
         if (user == null) {
             return Result.error(404, "用户不存在");
         }
-        Map<String, Object> profile = Map.of(
-                "id", user.getId(),
-                "nickname", user.getNickname() != null ? user.getNickname() : "",
-                "email", user.getEmail() != null ? user.getEmail() : "",
-                "avatarUrl", user.getAvatarUrl() != null ? user.getAvatarUrl() : "",
-                "authType", user.getAuthType() != null ? user.getAuthType() : 1,
-                "theme", user.getTheme() != null ? user.getTheme() : 0
-        );
+
+        Map<String, Object> stats = userService.getProfileStats(user.getId());
+
+        Map<String, Object> profile = new java.util.LinkedHashMap<>();
+        profile.put("id", user.getId());
+        profile.put("nickname", user.getNickname() != null ? user.getNickname() : "");
+        profile.put("email", user.getEmail() != null ? user.getEmail() : "");
+        profile.put("avatarUrl", user.getAvatarUrl() != null ? user.getAvatarUrl() : "");
+        profile.put("authType", user.getAuthType() != null ? user.getAuthType() : 1);
+        profile.put("theme", user.getTheme() != null ? user.getTheme() : 0);
+        profile.put("listenHours", stats.get("listenHours"));
+        profile.put("level", stats.get("level"));
+        profile.put("following", stats.get("following"));
+        profile.put("followers", stats.get("followers"));
+        profile.put("playlistCount", stats.get("playlistCount"));
+        profile.put("hoursToNextLevel", userService.hoursToNextLevel(
+                ((Number) stats.get("listenHours")).doubleValue()));
         return Result.success(profile);
     }
 
