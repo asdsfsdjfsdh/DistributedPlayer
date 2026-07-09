@@ -31,7 +31,8 @@ const SQL_CREATE_SONG = `
     file_path TEXT,
     cover_url TEXT,
     source INTEGER DEFAULT 0,
-    scan_time INTEGER DEFAULT 0
+    scan_time INTEGER DEFAULT 0,
+    play_count INTEGER DEFAULT 0
   )
 `
 
@@ -130,6 +131,8 @@ export class DatabaseHelper {
     try {
       // 本地歌曲元数据表（仅 source=0 的本地扫描歌曲）
       await store.executeSql(SQL_CREATE_SONG)
+      // 迁移：旧表新增 play_count 列
+      try { await store.executeSql('ALTER TABLE song ADD COLUMN play_count INTEGER DEFAULT 0') } catch (_) {}
       // 云端同步缓存表：歌单 / 歌单歌曲关联 / 收藏 / 播放历史
       await store.executeSql(SQL_CREATE_PLAYLIST)
       await store.executeSql(SQL_CREATE_PLAYLIST_SONG)

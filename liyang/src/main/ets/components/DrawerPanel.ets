@@ -28,6 +28,7 @@ export struct DrawerPanel {
   @Prop open: boolean = false
   onClose: () => void = () => {}
   onNavigateToFavorites: () => void = () => {}
+  onNavigateToProfile: () => void = () => {}
   onLogout: () => void = () => {}
 
   @State cacheSizeText: string = '0 KB'
@@ -210,6 +211,7 @@ export struct DrawerPanel {
     .height(65)
     .padding({ left: 16, right: 16 })
     .alignItems(VerticalAlign.Center)
+    .onClick(() => { this.onNavigateToProfile() })
   }
 
   @Builder
@@ -314,7 +316,11 @@ export struct DrawerPanel {
                 .borderRadius(11).backgroundColor('#EC4141')
                 .height(22)
             }
-            if (item.subtext !== undefined) {
+            if (item.label === '清理缓存') {
+              if (this.cacheSizeText.length > 0) {
+                Text(this.cacheSizeText).fontSize(13).fontColor('#999999')
+              }
+            } else if (item.subtext !== undefined) {
               Text(item.subtext!)
                 .fontSize(13).fontColor('#999999')
             }

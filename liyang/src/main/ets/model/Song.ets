@@ -19,6 +19,7 @@ export interface SongData {
   readonly source: number
   readonly scanTime: number
   readonly lyricsUrl: string
+  readonly playCount: number
 }
 
 /**
@@ -38,6 +39,7 @@ export class Song implements SongData {
   private _source: number = 0
   private _scanTime: number = 0
   private _lyricsUrl: string = ''
+  private _playCount: number = 0
 
   get id(): string { return this._id }
   set id(value: string) { this._id = value }
@@ -70,6 +72,10 @@ export class Song implements SongData {
   get lyricsUrl(): string { return this._lyricsUrl }
   set lyricsUrl(value: string) { this._lyricsUrl = value }
 
+  /** 播放次数（纯内存, 不入库） */
+  get playCount(): number { return this._playCount }
+  set playCount(value: number) { this._playCount = value }
+
   /** 工厂方法：从部分数据创建实例 */
   static create(data: Partial<SongData>): Song {
     const song = new Song()
@@ -83,6 +89,7 @@ export class Song implements SongData {
     if (data.source !== undefined) { song.source = data.source }
     if (data.scanTime !== undefined) { song.scanTime = data.scanTime }
     if (data.lyricsUrl !== undefined) { song.lyricsUrl = data.lyricsUrl }
+    if (data.playCount !== undefined) { song.playCount = data.playCount }
     return song
   }
 
@@ -98,7 +105,8 @@ export class Song implements SongData {
       coverUrl: this._coverUrl,
       source: this._source,
       scanTime: this._scanTime,
-      lyricsUrl: this._lyricsUrl
+      lyricsUrl: this._lyricsUrl,
+      playCount: this._playCount
     }
   }
 
@@ -114,6 +122,7 @@ export class Song implements SongData {
     song.coverUrl = (row['cover_url'] as string) ?? ''
     song.source = Number(row['source']) || 0
     song.scanTime = Number(row['scan_time']) || 0
+    song.playCount = Number(row['play_count']) || 0
     return song
   }
 
@@ -128,7 +137,8 @@ export class Song implements SongData {
       'file_path': this._filePath,
       'cover_url': this._coverUrl,
       'source': this._source,
-      'scan_time': this._scanTime
+      'scan_time': this._scanTime,
+      'play_count': this._playCount
     }
   }
 }

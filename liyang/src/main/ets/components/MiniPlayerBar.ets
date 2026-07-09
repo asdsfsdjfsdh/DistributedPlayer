@@ -6,6 +6,7 @@
 import { AudioService, AudioState } from '../service/AudioService'
 import { AuthService } from '../service/AuthService'
 import { DatabaseService } from '../service/DatabaseService'
+import { CachedImage } from './CachedImage'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 
 const DOMAIN = 0x0006
@@ -14,7 +15,8 @@ const TAG = 'MiniPlayerBar'
 export enum PlayerBarState {
   EMPTY = 0,
   PAUSED = 1,
-  PLAYING = 2
+  PLAYING = 2,
+  LOADING = 3
 }
 
 @Component
@@ -22,12 +24,16 @@ export struct MiniPlayerBar {
   @State barState: PlayerBarState = PlayerBarState.EMPTY
   @State songName: string = ''
   @State artistName: string = ''
+  @State coverUrl: string = ''
   @State currentTime: number = 0
   @State duration: number = 0
+  @State discRotation: number = 0
   onBarClick: () => void = () => {}
+  onOpenPlaylist: () => void = () => {}
 
   private stateHandler: ((state: AudioState) => void) | null = null
   private progressHandler: ((currentTime: number, duration: number) => void) | null = null
+  private rotationTimer: number = -1
 
   aboutToAppear(): void {
     this.stateHandler = (state: AudioState) => {
@@ -48,6 +54,7 @@ export struct MiniPlayerBar {
   }
 
   aboutToDisappear(): void {
+    this.stopDiscRotation()
     if (this.stateHandler !== null) {
       AudioService.removeStateListener(this.stateHandler)
       this.stateHandler = null
@@ -67,20 +74,28 @@ export struct MiniPlayerBar {
       case AudioState.IDLE:
       case AudioState.STOPPED:
         this.barState = PlayerBarState.EMPTY
+        this.stopDiscRotation()
         break
       case AudioState.LOADING:
+        this.barState = PlayerBarState.LOADING
+        this.stopDiscRotation()
+        break
       case AudioState.READY:
       case AudioState.PAUSED:
         this.barState = PlayerBarState.PAUSED
+        this.stopDiscRotation()
         break
       case AudioState.PLAYING:
         this.barState = PlayerBarState.PLAYING
+        this.startDiscRotation()
         break
       case AudioState.COMPLETED:
         this.barState = PlayerBarState.PAUSED
+        this.stopDiscRotation()
         break
       case AudioState.ERROR:
         this.barState = PlayerBarState.EMPTY
+        this.stopDiscRotation()
         break
     }
 
@@ -88,6 +103,23 @@ export struct MiniPlayerBar {
     if (song !== null) {
       this.songName = song.title
       this.artistName = song.artist
+      if (song.coverUrl.length > 0 && song.coverUrl !== this.coverUrl) {
+        this.coverUrl = song.coverUrl
+      }
+    }
+  }
+
+  private startDiscRotation(): void {
+    if (this.rotationTimer !== -1) return
+    this.rotationTimer = setInterval(() => {
+      this.discRotation = (this.discRotation + 0.6) % 360
+    }, 16)
+  }
+
+  private stopDiscRotation(): void {
+    if (this.rotationTimer !== -1) {
+      clearInterval(this.rotationTimer)
+      this.rotationTimer = -1
     }
   }
 
@@ -104,6 +136,9 @@ export struct MiniPlayerBar {
           this.songName = song.title
           this.artistName = song.artist
           this.barState = PlayerBarState.PAUSED
+          if (song.coverUrl.length > 0) {
+            this.coverUrl = song.coverUrl
+          }
         }
       }
     } catch (err) {
@@ -113,6 +148,7 @@ export struct MiniPlayerBar {
 
   private togglePlay(): void {
     const state = AudioService.getState()
+    if (state === AudioState.LOADING) return
     if (state === AudioState.PLAYING) {
       AudioService.pause()
     } else if (state === AudioState.PAUSED || state === AudioState.READY) {
@@ -130,18 +166,15 @@ export struct MiniPlayerBar {
   build() {
     Stack({ alignContent: Alignment.Top }) {
       Column() {
-        // 主体内容
         Row() {
-          // 左侧：圆形封面
           Column() {
-            Column()
-              .width(16)
-              .height(16)
-              .borderRadius(8)
-              .backgroundColor(
-                this.barState === PlayerBarState.EMPTY ? '#444444' :
-                this.barState === PlayerBarState.PLAYING ? '#EC4141' : '#666666'
-              )
+            CachedImage({
+              url: this.coverUrl,
+              imgWidth: 36,
+              imgHeight: 36,
+              imgRadius: 18,
+              fallbackColor: '#2A2A2A'
+            })
           }
           .width(40)
           .height(40)
@@ -151,8 +184,8 @@ export struct MiniPlayerBar {
           .justifyContent(FlexAlign.Center)
           .alignItems(HorizontalAlign.Center)
           .clip(true)
+          .rotate({ angle: this.barState === PlayerBarState.PLAYING ? this.discRotation : 0 })
 
-          // 中间：单行 歌名 - 歌手
           Text(this.barState === PlayerBarState.EMPTY
             ? '暂无歌曲'
             : this.songName + (this.artistName.length > 0 ? ' - ' + this.artistName : ''))
@@ -168,11 +201,14 @@ export struct MiniPlayerBar {
               }
             })
 
-          // 右侧：描边播放键 + 列表图标
           Row() {
-            // 播放/暂停键 — 白色描边圆
             Button() {
-              if (this.barState === PlayerBarState.PLAYING) {
+              if (this.barState === PlayerBarState.LOADING) {
+                LoadingProgress()
+                  .width(14)
+                  .height(14)
+                  .color('#FFFFFF')
+              } else if (this.barState === PlayerBarState.PLAYING) {
                 Image($rawfile('icon_pause.svg'))
                   .width(14)
                   .height(14)
@@ -187,19 +223,19 @@ export struct MiniPlayerBar {
             .width(28)
             .height(28)
             .borderRadius(14)
-            .border({ width: 1.5, color: this.barState === PlayerBarState.EMPTY ? '#444444' : '#FFFFFF' })
+            .border({ width: 1.5, color: this.barState === PlayerBarState.EMPTY ? '#444444' : this.barState === PlayerBarState.LOADING ? '#555555' : '#FFFFFF' })
             .backgroundColor(Color.Transparent)
-            .enabled(this.barState !== PlayerBarState.EMPTY)
+            .enabled(this.barState === PlayerBarState.PLAYING || this.barState === PlayerBarState.PAUSED)
             .onClick(() => {
               this.togglePlay()
             })
             .margin({ right: 16 })
 
-            // 播放列表图标 — 线性无背景
             Image($rawfile('icon_playlist.svg'))
               .width(22)
               .height(22)
               .fillColor('#FFFFFF')
+              .onClick(() => { this.onOpenPlaylist() })
           }
           .alignItems(VerticalAlign.Center)
         }
@@ -211,7 +247,6 @@ export struct MiniPlayerBar {
       .width('100%')
       .height('100%')
 
-      // 顶部进度条 — 1.5vp 极细
       Row() {
         Column()
           .width(`${this.getProgressPercent()}%`)

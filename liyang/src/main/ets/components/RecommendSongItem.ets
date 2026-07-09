@@ -1,30 +1,44 @@
 /**
  * RecommendSongItem — 推荐歌曲列表行组件
  *
- * 用于首页推荐区 Swiper 页面内，每行展示一首推荐歌曲。
- * 布局：彩色封面占位 + 歌名歌手 + 播放按钮，高 66vp。
+ * 布局：[48x48封面] [歌名+歌手] [关注] [播放]，高 66vp。
  */
+import { CachedImage } from './CachedImage'
+
 @Component
 export struct RecommendSongItem {
   @Prop title: string = ''
   @Prop artist: string = ''
   @Prop coverColor: string = '#333333'
+  @Prop coverUrl: string = ''
+  @Prop isFollowed: boolean = false
   onItemClick: () => void = () => {}
+  onFollowClick: () => void = () => {}
 
   build() {
     Row() {
-      Column() {
-        Image($rawfile('icon_music.svg'))
-          .width(22)
-          .height(22)
-          .fillColor('#B3B3B3')
+      if (this.coverUrl.length > 0) {
+        CachedImage({
+          url: this.coverUrl,
+          imgWidth: 48,
+          imgHeight: 48,
+          imgRadius: 8,
+          fallbackColor: this.coverColor
+        })
+      } else {
+        Column() {
+          Image($rawfile('icon_music.svg'))
+            .width(22)
+            .height(22)
+            .fillColor('#B3B3B3')
+        }
+        .width(48)
+        .height(48)
+        .borderRadius(8)
+        .backgroundColor(this.coverColor)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
       }
-      .width(48)
-      .height(48)
-      .borderRadius(8)
-      .backgroundColor(this.coverColor)
-      .justifyContent(FlexAlign.Center)
-      .alignItems(HorizontalAlign.Center)
 
       Column() {
         Text(this.title)
@@ -43,19 +57,34 @@ export struct RecommendSongItem {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      .margin({ left: 12, right: 12 })
+      .margin({ left: 12, right: 8 })
 
       Button() {
-        Image($rawfile('icon_play.svg'))
+        Image($rawfile(this.isFollowed ? 'icon_heart_filled.svg' : 'icon_heart_outline.svg'))
           .width(16)
           .height(16)
-          .fillColor('#EC4141')
+          .fillColor(this.isFollowed ? '#EC4141' : '#999999')
       }
       .width(32)
       .height(32)
       .borderRadius(16)
       .backgroundColor(Color.Transparent)
+      .onClick(() => {
+        this.onFollowClick()
+      })
+
+      Button() {
+        Image($rawfile('icon_play.svg'))
+          .width(14)
+          .height(14)
+          .fillColor('#EC4141')
+      }
+      .width(28)
+      .height(28)
+      .borderRadius(14)
+      .backgroundColor(Color.Transparent)
       .border({ width: 1, color: '#EC4141' })
+      .margin({ left: 4 })
     }
     .width('100%')
     .height(66)

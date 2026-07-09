@@ -6,6 +6,7 @@ import { Song } from '../model/Song'
 import { CacheService } from './CacheService'
 import { AudioCacheService } from './AudioCacheService'
 import { NetworkService } from './NetworkService'
+import { MediaSessionService, MediaControlCommand } from './MediaSessionService'
 
 const DOMAIN = 0x000A
 const TAG = 'AudioService'
@@ -83,6 +84,18 @@ export class AudioService {
 
   static hasNext(): boolean { return AudioService.currentIndex < AudioService.playlist.length - 1 }
   static hasPrevious(): boolean { return AudioService.currentIndex > 0 }
+
+  static initMediaSession(): void {
+    MediaSessionService.setControlHandler((command: MediaControlCommand, seekPos?: number) => {
+      switch (command) {
+        case MediaControlCommand.PLAY: AudioService.play(); break
+        case MediaControlCommand.PAUSE: AudioService.pause(); break
+        case MediaControlCommand.PLAY_NEXT: AudioService.playNext(); break
+        case MediaControlCommand.PLAY_PREVIOUS: AudioService.playPrevious(); break
+        case MediaControlCommand.SEEK: if (seekPos !== undefined) AudioService.seekTo(seekPos); break
+      }
+    })
+  }
 
   // ==================== Playback Control ====================
 
@@ -169,6 +182,38 @@ export class AudioService {
     await AudioService.loadAndPlay(AudioService.loadId)
   }
 
+  /** 跳到指定索引播放 */
+  static async skipTo(index: number): Promise<void> {
+    if (index < 0 || index >= AudioService.playlist.length) return
+    AudioCacheService.cancelCurrent()
+    AudioService.loadId++
+    AudioService.currentIndex = index
+    await AudioService.loadAndPlay(AudioService.loadId)
+  }
+
+  /** 从队列删除歌曲；删除当前播放的则自动切下一首或停止 */
+  static removeAtIndex(index: number): void {
+    if (index < 0 || index >= AudioService.playlist.length) return
+    const oldCurrent = AudioService.currentIndex
+    if (index < oldCurrent) {
+      AudioService.currentIndex--
+    }
+    AudioService.playlist.splice(index, 1)
+    if (AudioService.playlist.length === 0) {
+      AudioService.currentIndex = -1
+      AudioService.stop()
+      return
+    }
+    if (index === oldCurrent) {
+      if (AudioService.currentIndex >= AudioService.playlist.length) {
+        AudioService.currentIndex = AudioService.playlist.length - 1
+      }
+      AudioService.skipTo(AudioService.currentIndex)
+    }
+    // index < oldCurrent: currentIndex 已在上方自减, 指针自动跟随移位
+    // index > oldCurrent: 删除在游标后方, 游标无需调整
+  }
+
   // ==================== Internal: loadAndPlay ====================
 
   /**
@@ -202,7 +247,9 @@ export class AudioService {
 
       AudioService.duration = song.duration
 
-      // 选择音源: 缓存 fdSrc / URL 流式 + 影子下载 / 本地 fdSrc
+      // 注册监听再设源, 防止 initialized 事件竞态
+      const initPromise = AudioService.waitForState('initialized', myLoadId, 5000)
+
       if (song.source === 1 && song.filePath.startsWith('http')) {
         const cachedPath = await CacheService.getAudioPath(song.id)
         if (cachedPath.length > 0) {
@@ -220,8 +267,7 @@ export class AudioService {
         AudioService.avPlayer.fdSrc = { fd: file.fd }
       }
 
-      // 等待 initialized
-      await AudioService.waitForState('initialized', myLoadId, 5000)
+      await initPromise
       if (AudioService.loadId !== myLoadId) return
 
       // 触发影子下载 (仅在线首播)
@@ -232,9 +278,12 @@ export class AudioService {
         }
       }
 
-      // prepare + 等待 prepared 回调
+      // 注册 prepared 监听再调 prepare, 防止 prepared 事件竞态
+      const preparedPromise = AudioService.waitForState('prepared', myLoadId, 5000)
       await AudioService.avPlayer.prepare()
-      await AudioService.waitForState('prepared', myLoadId, 5000)
+      if (AudioService.loadId !== myLoadId) return
+
+      await preparedPromise
       if (AudioService.loadId !== myLoadId) return
 
       const rawDur = AudioService.avPlayer.duration
@@ -243,6 +292,13 @@ export class AudioService {
 
       await AudioService.avPlayer.play()
       AudioService.setState(AudioState.PLAYING)
+      const ps = AudioService.getCurrentSong()
+      if (ps !== null) {
+        ps.playCount++
+        AudioService.recordPlayHistory(ps)
+        MediaSessionService.updateMetadata(ps.title, ps.artist, ps.coverUrl, AudioService.duration)
+        MediaSessionService.updateQueueInfo()
+      }
     } catch (err) {
       // 被取消的请求不作错误处理
       if (AudioService.loadId !== myLoadId) return
@@ -254,9 +310,13 @@ export class AudioService {
 
   // ==================== AVPlayer Events ====================
 
+  private static stateWaitResolve: (() => void) | null = null
+  private static stateWaitReject: ((e: Error) => void) | null = null
+  private static stateWaitTarget: string = ''
+  private static stateWaitTimer: number = -1
+
   private static bindAVPlayerEvents(): void {
     if (AudioService.avPlayer === null) return
-    // 先清除旧监听, 防止 reset() 后累加
     AudioService.avPlayer.off('stateChange')
     AudioService.avPlayer.off('timeUpdate')
     AudioService.avPlayer.off('durationUpdate')
@@ -264,6 +324,29 @@ export class AudioService {
 
     AudioService.avPlayer.on('stateChange', (state: string) => {
       hilog.info(DOMAIN, TAG, 'AVPlayer state: %{public}s', state)
+
+      // waitForState — 唯一入口，不额外注册 listener
+      if (AudioService.stateWaitResolve !== null) {
+        if (AudioService.loadId !== AudioService.stateWaitLoadId) {
+          AudioService.clearWaitState()
+          return
+        }
+        if (state === AudioService.stateWaitTarget) {
+          const resolveFn = AudioService.stateWaitResolve
+          AudioService.clearWaitState()
+          resolveFn?.()
+          return
+        }
+        if (state === 'error') {
+          const rejectFn = AudioService.stateWaitReject
+          AudioService.clearWaitState()
+          if (rejectFn !== null) {
+            rejectFn(new Error('AVPlayer entered error state'))
+          }
+          return
+        }
+      }
+
       switch (state) {
         case 'playing':
           AudioService.setState(AudioState.PLAYING)
@@ -272,8 +355,12 @@ export class AudioService {
           AudioService.setState(AudioState.PAUSED)
           break
         case 'completed':
+          hilog.info(DOMAIN, TAG, 'AVPlayer completed, playlist len=%{public}d idx=%{public}d',
+            AudioService.playlist.length, AudioService.currentIndex)
           AudioService.setState(AudioState.COMPLETED)
-          AudioService.playNext()
+          AudioService.playNext().catch((err: Error) => {
+            hilog.error(DOMAIN, TAG, 'playNext error: %{public}s', err.message)
+          })
           break
         case 'stopped':
           AudioService.setState(AudioState.STOPPED)
@@ -287,9 +374,14 @@ export class AudioService {
 
     AudioService.avPlayer.on('timeUpdate', (time: number) => {
       let timeMs: number
-      if (time > 86400) { timeMs = Math.floor(time) }
-      else if (AudioService.duration > 0 && time * 1000 <= AudioService.duration + 2000) { timeMs = Math.floor(time * 1000) }
-      else { timeMs = Math.floor(time) }
+      if (AudioService.duration > 0 && time * 1000 <= AudioService.duration + 2000) {
+        // time 为秒 → 转换为毫秒
+        timeMs = Math.floor(time * 1000)
+      } else {
+        // time 已是毫秒（HarmonyOS SDK 标准）
+        timeMs = Math.floor(time)
+      }
+      timeMs = Math.max(0, Math.min(timeMs, AudioService.duration))
       AudioService.currentTime = timeMs
       if (AudioService.duration <= 0 && AudioService.avPlayer !== null) {
         const rawDur = AudioService.avPlayer.duration
@@ -315,38 +407,50 @@ export class AudioService {
     if (AudioService.audioState === newState) return
     AudioService.audioState = newState
     AudioService.notifyStateListeners(newState)
+    MediaSessionService.updatePlaybackState(newState, AudioService.currentTime, 1.0)
   }
 
-  // ==================== waitForState ====================
+  // ==================== waitForState (不注册独立 listener) ====================
 
-  /**
-   * 等待 AVPlayer 进入指定状态 (R4)
-   * @param target  期望状态 ('initialized' / 'prepared')
-   * @param loadId  loadAndPlay 的取消令牌
-   * @param timeoutMs 超时 ms
-   *   - 达到 target → resolve
-   *   - AVPlayer error → reject
-   *   - loadId 变化 → 静默返回 (请求已取消)
-   *   - 超时 → reject
-   */
+  private static stateWaitLoadId: number = 0
+
+  private static clearWaitState(): void {
+    if (AudioService.stateWaitTimer >= 0) {
+      clearTimeout(AudioService.stateWaitTimer)
+      AudioService.stateWaitTimer = -1
+    }
+    AudioService.stateWaitResolve = null
+    AudioService.stateWaitReject = null
+    AudioService.stateWaitTarget = ''
+  }
+
   private static waitForState(target: string, loadId: number, timeoutMs: number): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      const player = AudioService.avPlayer
-      if (player === null) { resolve(); return }
-      let done = false
+      AudioService.clearWaitState()
+      AudioService.stateWaitTarget = target
+      AudioService.stateWaitLoadId = loadId
+      AudioService.stateWaitResolve = resolve
+      AudioService.stateWaitReject = reject
 
-      const timer = setTimeout(() => {
-        if (!done) { done = true; reject(new Error(`timeout waiting for ${target}`)) }
-      }, timeoutMs)
-
-      const handler = (state: string) => {
-        if (done) return
-        // 加载已被取消 → 静默退出
-        if (AudioService.loadId !== loadId) { done = true; clearTimeout(timer); return }
-        if (state === target) { done = true; clearTimeout(timer); resolve() }
-        else if (state === 'error') { done = true; clearTimeout(timer); reject(new Error('AVPlayer entered error state')) }
+      // 可能已经在该状态 (e.g. prepare 竞态)
+      if (AudioService.avPlayer !== null) {
+        try {
+          const curState = AudioService.avPlayer.state
+          if (curState === target) {
+            AudioService.clearWaitState()
+            resolve()
+            return
+          }
+        } catch (_) {}
       }
-      player.on('stateChange', handler)
+
+      AudioService.stateWaitTimer = setTimeout(() => {
+        const rejectFn = AudioService.stateWaitReject
+        AudioService.clearWaitState()
+        if (rejectFn !== null) {
+          rejectFn(new Error(`timeout waiting for ${target}`))
+        }
+      }, timeoutMs)
     })
   }
 
@@ -366,6 +470,23 @@ export class AudioService {
   }
 
   // ==================== shadow download ====================
+
+  /**
+   * 上报播放历史 — fire-and-forget, 不阻塞播放, 失败吞错
+   * 仅在线曲目 (online_xxx) 且已登录时上报
+   */
+  private static async recordPlayHistory(song: Song): Promise<void> {
+    try {
+      const prefix = 'online_'
+      if (!song.id.startsWith(prefix)) return
+      const backendId = parseInt(song.id.substring(prefix.length))
+      if (isNaN(backendId) || backendId <= 0) return
+      if (NetworkService.getToken().length === 0) return
+      NetworkService.recordHistory(backendId, 0).catch((err: Error) => {
+        hilog.warn(DOMAIN, TAG, 'recordPlayHistory failed: %{public}s', err.message)
+      })
+    } catch (_) { /* 背压, 不影响播放 */ }
+  }
 
   private static async startShadowDownloadForSong(song: Song): Promise<void> {
     try {

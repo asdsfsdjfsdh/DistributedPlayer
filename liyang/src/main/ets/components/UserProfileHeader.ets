@@ -22,6 +22,9 @@ export struct UserProfileHeader {
   }
   @Prop buttons: FunctionButtonData[] = []
   onButtonClick: (index: number) => void = (_: number) => {}
+  onNavigateFollowing: () => void = () => {}
+  onNavigateFollowers: () => void = () => {}
+  onNavigateLevel: () => void = () => {}
 
   build() {
     Column() {
@@ -104,14 +107,30 @@ export struct UserProfileHeader {
         }
         .margin({ bottom: 16 })
 
-        // ===== 单行四组统计（空格分隔，白色）=====
-        Text(this.profile.following.toString() + ' 关注  ' +
-          this.profile.followers.toString() + ' 粉丝  ' +
-          'Lv.' + this.profile.level.toString() + '  ' +
-          this.profile.listenHours.toString() + ' 小时')
-          .fontSize(13)
-          .fontColor('#FFFFFF')
-          .margin({ bottom: 20 })
+        // ===== 单行四组统计（可点击导航）=====
+        Row() {
+          Text(this.profile.following.toString() + ' 关注')
+            .fontSize(13).fontColor('#FFFFFF')
+            .onClick(() => this.onNavigateFollowing())
+
+          Text('  ').fontSize(13)
+
+          Text(this.profile.followers.toString() + ' 粉丝')
+            .fontSize(13).fontColor('#FFFFFF')
+            .onClick(() => this.onNavigateFollowers())
+
+          Text('  ').fontSize(13)
+
+          Text('Lv.' + this.profile.level.toString())
+            .fontSize(13).fontColor('#D4AF37')
+            .onClick(() => this.onNavigateLevel())
+
+          Text('  ').fontSize(13)
+
+          Text(this.profile.listenHours.toString() + ' 小时')
+            .fontSize(13).fontColor('#FFFFFF')
+        }
+        .margin({ bottom: 20 })
       }
       .alignItems(HorizontalAlign.Center)
 

@@ -16,9 +16,12 @@ export struct HomeTab {
   @Prop recommendGroups: RecommendSongData[][] = []
   @Prop recommendGroupHeight: number = 220
   @Prop recommendPageIndex: number = 0
+  @Prop favoriteBackendIds: number[] = []
   onOpenDrawer: () => void = () => {}
   onPageChange: (index: number) => void = () => {}
   onNavigateToPlaylist: (playlistId: number) => void = () => {}
+  onPlaySong: (song: RecommendSongData) => void = () => {}
+  onFollowSong: (backendId: number) => void = () => {}
 
   build() {
     Stack({ alignContent: Alignment.Top }) {
@@ -71,22 +74,12 @@ export struct HomeTab {
               subtitle: card.subtitle,
               bgColor: card.bgColor,
               icon: card.icon,
+              coverUrl: card.coverUrl ?? '',
               onCardClick: () => {
-                const playlistMap: Record<string, number> = {
-                  '每日推荐': 0,
-                  '新歌推荐': 2,
-                  '排行榜': 1,
-                  '歌单广场': 1
-                }
-                const plId = playlistMap[card.title]
-                if (plId !== undefined) {
-                  this.onNavigateToPlaylist(plId)
+                if (card.playlistId !== undefined) {
+                  this.onNavigateToPlaylist(card.playlistId)
                 } else {
-                  try {
-                    promptAction.showToast({ message: card.title + '（即将上线）' })
-                  } catch (error) {
-                    // TODO: Implement error handling.
-                  }
+                  promptAction.showToast({ message: card.title + '（即将上线）' })
                 }
               }
             })
@@ -97,7 +90,7 @@ export struct HomeTab {
       }
       .scrollable(ScrollDirection.Horizontal)
       .scrollBar(BarState.Off)
-      .height(160)
+      .height(152)
       .margin({ bottom: 28 })
     }
   }
@@ -136,11 +129,14 @@ export struct HomeTab {
                   title: song.title,
                   artist: song.artist,
                   coverColor: song.coverColor,
+                  coverUrl: song.coverUrl ?? '',
+                  isFollowed: song.backendId !== undefined && this.favoriteBackendIds.indexOf(song.backendId) >= 0,
                   onItemClick: () => {
-                    try {
-                      promptAction.showToast({ message: '播放: ' + song.title })
-                    } catch (error) {
-                      // TODO: Implement error handling.
+                    this.onPlaySong(song)
+                  },
+                  onFollowClick: () => {
+                    if (song.backendId !== undefined) {
+                      this.onFollowSong(song.backendId)
                     }
                   }
                 })

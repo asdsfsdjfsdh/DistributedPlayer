@@ -4,6 +4,8 @@ import { window } from '@kit.ArkUI';
 import { AppConfig } from '../common/AppConfig'
 import { CacheService } from '../service/CacheService'
 import { DatabaseService } from '../service/DatabaseService'
+import { MediaSessionService } from '../service/MediaSessionService'
+import { AudioService } from '../service/AudioService'
 
 const DOMAIN = 0x0000;
 
@@ -17,6 +19,11 @@ export default class LiyangAbility extends UIAbility {
     }
     // 初始化缓存目录与本地数据库（异步, 不阻塞 UI 加载）
     this.initAsyncResources(this.context)
+    // 初始化 AVSession 后台播放
+    MediaSessionService.create(this.context).catch((err: Error) => {
+      hilog.warn(DOMAIN, 'LiYang', 'MediaSession create failed: %{public}s', err.message)
+    })
+    AudioService.initMediaSession()
     try {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
     } catch (err) {
@@ -47,6 +54,7 @@ export default class LiyangAbility extends UIAbility {
 
   onDestroy(): void {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onDestroy');
+    void MediaSessionService.destroy()
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {

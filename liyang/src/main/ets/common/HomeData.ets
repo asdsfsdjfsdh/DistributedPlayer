@@ -10,6 +10,8 @@ export interface FeatureCardData {
   subtitle: string
   bgColor: string
   icon: Resource
+  playlistId?: number
+  coverUrl?: string
 }
 
 export interface RecommendSongData {
@@ -17,11 +19,16 @@ export interface RecommendSongData {
   title: string
   artist: string
   coverColor: string
+  /** 后端歌曲 ID — 用于播放、请求封面流等 */
+  backendId?: number
+  /** 封面 URL — 来自后端, 优先于 coverColor */
+  coverUrl?: string
+  /** 时长（秒） */
+  duration?: number
 }
 
 export interface UserProfileData {
   avatarColor: string
-  /** 网络头像 URL; 为空则回退到 avatarColor + 本地 SVG 占位 */
   avatarUrl: string
   nickname: string
   vipBadge: string
@@ -30,6 +37,8 @@ export interface UserProfileData {
   followers: number
   level: number
   listenHours: number
+  hoursToNextLevel?: number
+  playlistCount?: number
 }
 
 export interface FunctionButtonData {
@@ -38,26 +47,24 @@ export interface FunctionButtonData {
 }
 
 export interface PlaylistEntryData {
-  id: string
+  id: number
   name: string
   coverColor: string
   /** 歌单网络封面 URL; 为空则回退到 coverColor 占位 */
   coverUrl: string
   songCount: number
-  playCount: string
-  creatorName: string
-  isFavorite: boolean
+  type: number
 }
 
 export class HomeData {
   static getFeatureCards(): FeatureCardData[] {
     return [
-      { title: '每日推荐', subtitle: '为你精选好歌', bgColor: '#EC4141', icon: $rawfile('icon_music.svg') },
+      { title: '热门推荐', subtitle: '为你精选好歌', bgColor: '#EC4141', icon: $rawfile('icon_music.svg'), playlistId: 1 },
       { title: '私人漫游', subtitle: '发现更多音乐', bgColor: '#4A90D9', icon: $rawfile('icon_music.svg') },
       { title: '雷达歌单', subtitle: '探索音乐新世界', bgColor: '#7B68EE', icon: $rawfile('icon_music.svg') },
       { title: '排行榜', subtitle: '热门榜单TOP50', bgColor: '#E67E22', icon: $rawfile('icon_music.svg') },
-      { title: '新歌推荐', subtitle: '本周最新上线', bgColor: '#2ECC71', icon: $rawfile('icon_music.svg') },
-      { title: '歌单广场', subtitle: '发现更多歌单', bgColor: '#E74C3C', icon: $rawfile('icon_music.svg') },
+      { title: '新歌速递', subtitle: '本周最新上线', bgColor: '#2ECC71', icon: $rawfile('icon_music.svg'), playlistId: 2 },
+      { title: '游戏原声', subtitle: '游戏模组音乐合集', bgColor: '#E74C3C', icon: $rawfile('icon_music.svg'), playlistId: 3 },
     ]
   }
 
@@ -104,16 +111,16 @@ export class HomeData {
   }
 
   static getPlaylistEntries(): PlaylistEntryData[] {
-    return [
-      { id: 'p1', name: '我喜欢的音乐', coverColor: '#EC4141', coverUrl: '', songCount: 128, playCount: '12.6万', creatorName: '音乐爱好者', isFavorite: true },
-      { id: 'p2', name: '欧美精选', coverColor: '#4A90D9', coverUrl: '', songCount: 45, playCount: '3.8万', creatorName: '音乐爱好者', isFavorite: false },
-      { id: 'p3', name: '华语经典', coverColor: '#E67E22', coverUrl: '', songCount: 86, playCount: '6.2万', creatorName: '音乐爱好者', isFavorite: false },
-      { id: 'p4', name: '轻音乐精选', coverColor: '#2ECC71', coverUrl: '', songCount: 32, playCount: '1.5万', creatorName: '音乐爱好者', isFavorite: false },
-      { id: 'p5', name: '跑步专用', coverColor: '#7B68EE', coverUrl: '', songCount: 21, playCount: '8千', creatorName: '音乐爱好者', isFavorite: false },
-      { id: 'p6', name: '深夜电台', coverColor: '#1ABC9C', coverUrl: '', songCount: 56, playCount: '2.1万', creatorName: '音乐爱好者', isFavorite: false },
-      { id: 'p7', name: '每日推荐', coverColor: '#E74C3C', coverUrl: '', songCount: 93, playCount: '9.3万', creatorName: '系统推荐', isFavorite: false },
-      { id: 'p8', name: '最新收藏', coverColor: '#F39C12', coverUrl: '', songCount: 17, playCount: '6千', creatorName: '音乐爱好者', isFavorite: false },
+    const entries: PlaylistEntryData[] = [
+      { id: 2, name: '欧美精选', coverColor: '#4A90D9', coverUrl: '', songCount: 45, type: 2 },
+      { id: 3, name: '华语经典', coverColor: '#E67E22', coverUrl: '', songCount: 86, type: 2 },
+      { id: 4, name: '轻音乐精选', coverColor: '#2ECC71', coverUrl: '', songCount: 32, type: 2 },
+      { id: 5, name: '跑步专用', coverColor: '#7B68EE', coverUrl: '', songCount: 21, type: 2 },
+      { id: 6, name: '深夜电台', coverColor: '#1ABC9C', coverUrl: '', songCount: 56, type: 2 },
+      { id: 7, name: '每日推荐', coverColor: '#E74C3C', coverUrl: '', songCount: 93, type: 1 },
+      { id: 8, name: '最新收藏', coverColor: '#F39C12', coverUrl: '', songCount: 17, type: 2 }
     ]
+    return entries
   }
 
   /**

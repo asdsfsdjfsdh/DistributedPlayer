@@ -6,8 +6,9 @@
  */
 import { PlaylistSongItem } from '../components/PlaylistSongItem'
 import { MiniPlayerBar } from '../components/MiniPlayerBar'
-import { CachedImage } from '../components/CachedImage'
-import { NetworkService } from '../service/NetworkService'
+import { SongCollectionHeader } from '../components/SongCollectionHeader'
+import { PlaylistDrawer } from '../components/PlaylistDrawer'
+import { NetworkService, PlaylistSongData, PlaylistDetailData } from '../service/NetworkService'
 import { AudioService } from '../service/AudioService'
 import { AppConfig } from '../common/AppConfig'
 import { Song } from '../model/Song'
@@ -17,36 +18,21 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 const DOMAIN = 0x000B
 const TAG = 'PlaylistPage'
 
-interface ApiSong {
-  id: number
-  songId: string
-  title: string
-  artist: string
-  album: string
-  duration: number
-  coverUrl: string
-  filePath: string
-}
-
-interface PlaylistDetail {
-  id: number
-  name: string
-  coverUrl: string
-  description: string
-  songs: ApiSong[]
-}
-
 @Component
 export struct PlaylistPage {
   pathStack: NavPathStack = new NavPathStack()
   playlistId: number = 0
-
   @State playlistName: string = ''
   @State playlistDesc: string = ''
   @State playlistCoverUrl: string = ''
-  @State songs: ApiSong[] = []
+  @State songs: PlaylistSongData[] = []
   @State loading: boolean = true
-
+  @State playlistPlayCount: number = 0
+  @State playlistSongCount: number = 0
+  @State playlistDrawerVisible: boolean = false
+  @State isFavorited: boolean = false
+  @State favoriteCollecting: boolean = false
+  @State commentCount: number = 0
   private readonly coverColors: string[] = [
     '#4A90D9', '#E67E22', '#7B68EE', '#2ECC71', '#E74C3C',
     '#3498DB', '#9B59B6', '#1ABC9C', '#F39C12', '#D4885A'
@@ -54,21 +40,40 @@ export struct PlaylistPage {
 
   aboutToAppear(): void {
     this.loadPlaylist()
+    this.loadCommentCount()
+  }
+
+  private async loadCommentCount(): Promise<void> {
+    if (this.playlistId <= 0) { return }
+    try {
+      const resp = await NetworkService.getComments(0, this.playlistId, 1, 1)
+      if (resp && resp.code === 200 && resp.data) {
+        this.commentCount = resp.data.total
+      }
+    } catch (e) {
+      hilog.warn(DOMAIN, TAG, 'loadCommentCount failed')
+    }
+  }
+
+  private openComments(): void {
+    if (this.playlistId <= 0) {
+      promptAction.showToast({ message: '该歌单暂不支持评论' })
+      return
+    }
+    const p: Record<string, number> = { 'targetType': 0, 'targetId': this.playlistId }
+    this.pathStack.pushPathByName('CommentPage', p)
   }
 
   private async loadPlaylist(): Promise<void> {
     this.loading = true
     try {
-      const path = this.playlistId === 0
-        ? '/api/public/playlists/daily'
-        : `/api/public/playlists/${this.playlistId}`
-
-      const response = await NetworkService.get<PlaylistDetail>(path)
+      const response = await NetworkService.getPlaylistDetail(this.playlistId)
       if (response && response.code === 200 && response.data) {
         this.playlistName = response.data.name || '未知歌单'
         this.playlistDesc = response.data.description || ''
         this.playlistCoverUrl = response.data.coverUrl || ''
         this.songs = response.data.songs || []
+        this.playlistSongCount = (response.data.songs || []).length
       } else {
         promptAction.showToast({ message: '加载歌单失败' })
       }
@@ -106,11 +111,40 @@ export struct PlaylistPage {
     this.playSong(0)
   }
 
+  private async toggleFavorite(): Promise<void> {
+    if (this.favoriteCollecting) return
+    this.favoriteCollecting = true
+    try {
+      if (this.isFavorited) {
+        const resp = await NetworkService.unfavoritePlaylist(this.playlistId)
+        if (resp && resp.code === 200) {
+          this.isFavorited = false
+          const trigger = (AppStorage.get<number>('refreshFavoritesTrigger') ?? 0) + 1
+          AppStorage.setOrCreate('refreshFavoritesTrigger', trigger)
+          promptAction.showToast({ message: '已取消收藏' })
+        }
+      } else {
+        const resp = await NetworkService.favoritePlaylist(this.playlistId)
+        if (resp && resp.code === 200) {
+          this.isFavorited = true
+          const trigger = (AppStorage.get<number>('refreshFavoritesTrigger') ?? 0) + 1
+          AppStorage.setOrCreate('refreshFavoritesTrigger', trigger)
+          promptAction.showToast({ message: '已收藏歌单' })
+        }
+      }
+    } catch (e) {
+      promptAction.showToast({ message: '操作失败' })
+    } finally {
+      this.favoriteCollecting = false
+    }
+  }
+
   private playSong(index: number): void {
     if (this.songs.length === 0) {
       return
     }
-    const songList: Song[] = this.songs.map((apiSong: ApiSong) => {
+    this.playlistPlayCount++
+    const songList: Song[] = this.songs.map((apiSong: PlaylistSongData) => {
       const streamUrl = `${AppConfig.apiBaseUrl}/api/songs/${apiSong.id}/stream.mp3`
       return Song.create({
         id: `online_${apiSong.id}`,
@@ -128,12 +162,85 @@ export struct PlaylistPage {
   }
 
   build() {
-    Column() {
-      // ===== 顶部导航栏 =====
+    Stack({ alignContent: Alignment.Top }) {
+      // ===== 前景内容（可滚动）=====
+      Column() {
+        if (this.loading) {
+          Column() {
+            Text('加载中...')
+              .fontSize(14).fontColor('#666666')
+          }
+          .width('100%').layoutWeight(1)
+          .justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
+        } else {
+          Scroll() {
+            Column() {
+              // 导航栏占位 — 避免内容被固定导航栏遮挡
+              Blank(46)
+
+              // ===== 通用歌单头部模板 =====
+              SongCollectionHeader({
+                coverUrl: this.playlistCoverUrl,
+                title: this.playlistName,
+                subtitle: '每日更新',
+                description: this.playlistDesc.length > 0 ? this.playlistDesc : '反复聆听你最爱的歌，红心越多，推荐越准~',
+                pill1Icon: $rawfile('icon_share.svg'),
+                pill1Text: `${this.playlistSongCount}首`,
+                pill2Icon: $rawfile('icon_comment.svg'),
+                pill2Text: `${this.commentCount}评论`,
+                pill3Icon: $rawfile('icon_heart_outline.svg'),
+                pill3Text: this.isFavorited ? '已收藏' : '收藏',
+                isPill3Active: this.isFavorited,
+                playBarSubtitle: this.getTotalDuration(),
+                onPlayAll: () => { this.playAll() },
+                onPill3Click: () => { this.toggleFavorite() },
+                onPill2Click: () => { this.openComments() }
+              })
+
+              // ===== 歌曲列表 =====
+              ForEach(this.songs, (song: PlaylistSongData, index: number) => {
+                PlaylistSongItem({
+                  index: index + 1,
+                  title: song.title,
+                  artist: song.artist || '未知',
+                  album: song.album || '',
+                  coverUrl: song.coverUrl || '',
+                  coverColor: this.getCoverColor(index),
+                  onPlay: () => {
+                    this.playSong(index)
+                  }
+                })
+              })
+
+              Blank(68)
+            }
+          }
+          .scrollable(ScrollDirection.Vertical)
+          .scrollBar(BarState.Off)
+          .layoutWeight(1)
+          .width('100%')
+        }
+
+        // ===== 底部悬浮 MiniPlayerBar =====
+        MiniPlayerBar({
+          onBarClick: () => {
+            this.pathStack.pushPathByName('PlayerPage', '')
+          },
+          onOpenPlaylist: () => {
+            this.playlistDrawerVisible = true
+          }
+        })
+      }
+      .width('100%')
+      .height('100%')
+
+      // ===== 固定顶部导航栏（透明底，浮于滚动内容之上）=====
       Row() {
         Image($rawfile('icon_arrow_left.svg'))
           .width(22).height(22).fillColor('#FFFFFF')
-          .onClick(() => { this.pathStack.pop() })
+          .onClick(() => {
+            this.pathStack.pop()
+          })
 
         Blank()
 
@@ -142,8 +249,18 @@ export struct PlaylistPage {
             .width(20).height(20).fillColor('#FFFFFF').margin({ right: 16 })
           Row() {
             Column().width(2.5).height(2.5).borderRadius(1.25).backgroundColor('#FFFFFF')
-            Column().width(2.5).height(2.5).borderRadius(1.25).backgroundColor('#FFFFFF').margin({ left: 4 })
-            Column().width(2.5).height(2.5).borderRadius(1.25).backgroundColor('#FFFFFF').margin({ left: 4 })
+            Column()
+              .width(2.5)
+              .height(2.5)
+              .borderRadius(1.25)
+              .backgroundColor('#FFFFFF')
+              .margin({ left: 4 })
+            Column()
+              .width(2.5)
+              .height(2.5)
+              .borderRadius(1.25)
+              .backgroundColor('#FFFFFF')
+              .margin({ left: 4 })
           }
         }
       }
@@ -151,167 +268,15 @@ export struct PlaylistPage {
       .height(46)
       .padding({ left: 16, right: 16, top: 10 })
       .alignItems(VerticalAlign.Center)
+      .backgroundColor(Color.Transparent)
 
-      if (this.loading) {
-        Column() {
-          Text('加载中...')
-            .fontSize(14).fontColor('#666666')
-        }
-        .width('100%').layoutWeight(1)
-        .justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
-      } else {
-        Scroll() {
-          Column() {
-            // ===== 歌单头部信息区（紧凑）=====
-            Column() {
-              // 大封面 — 优先网络封面, 否则深灰微渐变 + 细线性音符
-              if (this.playlistCoverUrl.length > 0) {
-                CachedImage({
-                  url: this.playlistCoverUrl,
-                  imgWidth: '55%',
-                  imgHeight: '55%',
-                  imgRadius: 12,
-                  fallbackColor: '#2A2A2A'
-                })
-                  .aspectRatio(1)
-                  .margin({ bottom: 20 })
-              } else {
-                Column() {
-                  Image($rawfile('icon_cover_placeholder.svg'))
-                    .width(32).height(32).fillColor('#888888')
-                }
-                .width('55%')
-                .aspectRatio(1)
-                .borderRadius(12)
-                .linearGradient({ angle: 135, colors: [['#2A2A2A', 0.0], ['#1A1A1A', 1.0]] })
-                .justifyContent(FlexAlign.Center)
-                .alignItems(HorizontalAlign.Center)
-                .margin({ bottom: 20 })
-              }
-
-              // 标题 — 26fp 字重600
-              Text(this.playlistName)
-                .fontSize(26)
-                .fontWeight(FontWeight.Medium)
-                .fontColor('#FFFFFF')
-                .margin({ bottom: 8 })
-
-              // 副标题 — 14fp 浅灰
-              Text('每日更新')
-                .fontSize(14)
-                .fontWeight(FontWeight.Normal)
-                .fontColor('#888888')
-                .margin({ bottom: 12 })
-
-              // 描述 — 12fp 更弱 + 14vp 箭头
-              Row() {
-                Text(this.playlistDesc.length > 0 ? this.playlistDesc : '反复聆听你最爱的歌，红心越多，推荐越准~')
-                  .fontSize(12)
-                  .fontColor('#666666')
-                  .maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-                Image($rawfile('icon_search.svg'))
-                  .width(14).height(14).fillColor('#888888')
-                  .margin({ left: 4 })
-              }
-              .margin({ bottom: 16 })
-
-              // 3 个胶囊按钮 — 36vp 高，8vp 圆角
-              Row() {
-                this.buildPillButton('icon_share.svg', '105万')
-                this.buildPillButton('icon_comment.svg', '117万')
-                this.buildPillButton('icon_heart.svg', '3744万')
-              }
-              .width('100%')
-              .justifyContent(FlexAlign.SpaceEvenly)
-              .padding({ left: 16, right: 16 })
-            }
-            .width('100%')
-            .alignItems(HorizontalAlign.Center)
-            .padding({ top: 4, bottom: 12 })
-
-            // ===== 播放操作栏 — 52vp 轻薄 =====
-            Row() {
-              Button() {
-                Image($rawfile('icon_play.svg'))
-                  .width(16).height(16).fillColor('#FFFFFF')
-              }
-              .width(44).height(44).borderRadius(22)
-              .backgroundColor('#EC4141')
-              .margin({ right: 12 })
-              .onClick(() => { this.playAll() })
-
-              Column() {
-                Text('播放全部')
-                  .fontSize(16).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
-                  .margin({ bottom: 2 })
-                Text(this.getTotalDuration())
-                  .fontSize(12).fontColor('#888888')
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
-
-              Image($rawfile('icon_download_bar.svg'))
-                .width(20).height(20).fillColor('#FFFFFF').margin({ right: 14 })
-              Image($rawfile('icon_sort.svg'))
-                .width(20).height(20).fillColor('#FFFFFF')
-            }
-            .width('100%')
-            .height(52)
-            .padding({ left: 16, right: 16 })
-            .alignItems(VerticalAlign.Center)
-
-            // 0.5vp 极细分割线
-            Divider().color('#333333').strokeWidth(0.5).margin({ left: 16, right: 16 })
-
-            // ===== 歌曲列表 — 60vp 行高，无分割线 =====
-            ForEach(this.songs, (song: ApiSong, index: number) => {
-              PlaylistSongItem({
-                index: index + 1,
-                title: song.title,
-                artist: song.artist || '未知',
-                album: song.album || '',
-                coverUrl: song.coverUrl || '',
-                coverColor: this.getCoverColor(index),
-                onPlay: () => { this.playSong(index) }
-              })
-            })
-
-            Blank(68)
-          }
-        }
-        .scrollable(ScrollDirection.Vertical)
-        .scrollBar(BarState.Off)
-        .layoutWeight(1)
-        .width('100%')
-      }
-
-      // ===== 底部悬浮 MiniPlayerBar =====
-      MiniPlayerBar({
-        onBarClick: () => {
-          this.pathStack.pushPathByName('PlayerPage', '')
-        }
+      PlaylistDrawer({
+        visible: this.playlistDrawerVisible,
+        onClose: () => { this.playlistDrawerVisible = false }
       })
     }
     .width('100%')
     .height('100%')
     .backgroundColor('#121212')
-  }
-
-  @Builder
-  buildPillButton(icon: string, count: string) {
-    Row() {
-      Image($rawfile(icon))
-        .width(18).height(18).fillColor('#FFFFFF').margin({ right: 6 })
-      Text(count)
-        .fontSize(13).fontColor('#FFFFFF')
-    }
-    .height(36)
-    .padding({ left: 12, right: 12 })
-    .borderRadius(8)
-    .backgroundColor('#1E1E1E')
-    .opacity(0.9)
-    .alignItems(VerticalAlign.Center)
   }
 }

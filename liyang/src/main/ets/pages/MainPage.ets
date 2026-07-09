@@ -17,13 +17,27 @@ import { fileIo } from '@kit.CoreFileKit'
 import { PlayerPage } from '../pages/PlayerPage'
 import { PlaylistPage } from '../pages/PlaylistPage'
 import { FavoritesPage } from '../pages/FavoritesPage'
+import { HistoryPage } from '../pages/HistoryPage'
 import { HomeData, FeatureCardData, RecommendSongData } from '../common/HomeData'
-import { UserProfileData, FunctionButtonData, PlaylistEntryData } from '../common/HomeData'
+import { UserProfileData, FunctionButtonData } from '../common/HomeData'
 import { TabNavBar } from '../components/TabNavBar'
 import { HomeTab } from '../components/HomeTab'
 import { ProfileTab } from '../components/ProfileTab'
 import { SearchTab } from '../components/SearchTab'
+import { SearchPage } from '../pages/SearchPage'
+import { LevelPage } from '../pages/LevelPage'
+import { FollowingPage } from '../pages/FollowingPage'
+import { FollowersPage } from '../pages/FollowersPage'
+import { UserProfilePage } from '../pages/UserProfilePage'
+import { CommentPage } from '../pages/CommentPage'
 import { DrawerPanel } from '../components/DrawerPanel'
+import { PlaylistDrawer } from '../components/PlaylistDrawer'
+import { PlaylistManageDrawer } from '../components/PlaylistManageDrawer'
+import { NetworkService, RecommendSongApiData, UserProfileApiData } from '../service/NetworkService'
+import { AppConfig } from '../common/AppConfig'
+import { AudioService } from '../service/AudioService'
+
+const DOMAIN = 0x0004
 
 @Component
 export struct MainPage {
@@ -32,6 +46,12 @@ export struct MainPage {
 
   @State currentTab: number = 0
   @State drawerOpen: boolean = false
+  @State playlistDrawerVisible: boolean = false
+  @State manageDrawerVisible: boolean = false
+  @State playlistViewMode: number = 0
+  @State playlistDefaultCategory: number = 1
+  @State createDialogTrigger: number = 0
+  @State favoriteSongBackendIds: number[] = []
   @State playerViewModel: PlayerViewModel = new PlayerViewModel()
 
   @State scannedSongs: Song[] = []
@@ -39,17 +59,16 @@ export struct MainPage {
   @State scanTip: string = ''
 
   @State featureCards: FeatureCardData[] = []
-  private recommendSongs: RecommendSongData[] = []
-  private recommendGroups: RecommendSongData[][] = []
+  @State recommendSongs: RecommendSongData[] = []
+  @State recommendGroups: RecommendSongData[][] = []
   @State recommendPageIndex: number = 0
+  @State recommendLoading: boolean = true
   private readonly recommendGroupHeight: number = 220
 
   @State profileData: UserProfileData = HomeData.getProfileData()
   private profileButtons: FunctionButtonData[] = HomeData.getFunctionButtons()
-  @State playlists: PlaylistEntryData[] = []
   @State profileContentTab: number = 0
-  @State playlistCategoryIndex: number = 0
-  private playlistCategories: string[] = HomeData.getPlaylistCategories()
+  @State playlistCategoryIndex: number = 1
 
   private readonly topPadding: number = 10
   private tabsController: TabsController = new TabsController()
@@ -57,9 +76,81 @@ export struct MainPage {
 
   aboutToAppear(): void {
     this.featureCards = HomeData.getFeatureCards()
-    this.recommendSongs = HomeData.getRecommendSongs()
-    this.recommendGroups = HomeData.chunkArray(this.recommendSongs, 3)
-    this.playlists = HomeData.getPlaylistEntries()
+    this.loadRecommendSongs()
+    this.loadFeatureCardCovers()
+    this.loadProfile()
+  }
+
+  private async loadProfile(): Promise<void> {
+    try {
+      const resp = await NetworkService.getMyProfile()
+      if (resp && resp.code === 200 && resp.data) {
+        const d = resp.data
+        this.profileData = {
+          avatarColor: '#D4885A',
+          avatarUrl: d.avatarUrl || '',
+          nickname: d.nickname || '音乐爱好者',
+          vipBadge: this.profileData.vipBadge,
+          badgeCount: this.profileData.badgeCount,
+          following: d.following ?? 0,
+          followers: d.followers ?? 0,
+          level: d.level ?? 1,
+          listenHours: d.listenHours ?? 0,
+          hoursToNextLevel: d.hoursToNextLevel ?? 0,
+          playlistCount: d.playlistCount ?? 0
+        }
+      }
+    } catch (e) {
+      hilog.warn(DOMAIN, 'MainPage', 'loadProfile failed: %{public}s', (e as Error).message)
+    }
+  }
+
+  private async loadFeatureCardCovers(): Promise<void> {
+    for (const card of this.featureCards) {
+      if (card.playlistId === undefined || card.playlistId < 1) continue
+      try {
+        const resp = await NetworkService.getPlaylistDetail(card.playlistId)
+        if (resp && resp.code === 200 && resp.data && resp.data.coverUrl) {
+          card.coverUrl = resp.data.coverUrl
+        } else if (resp && resp.code === 200 && resp.data && resp.data.songs && resp.data.songs.length > 0) {
+          card.coverUrl = resp.data.songs[0].coverUrl || ''
+        }
+      } catch (e) {
+        hilog.warn(DOMAIN, 'MainPage', 'loadCardCover %{public}s failed', card.title)
+      }
+    }
+    this.featureCards = this.featureCards.concat([])
+  }
+
+  private async loadRecommendSongs(): Promise<void> {
+    this.recommendLoading = true
+    try {
+      const resp = await NetworkService.getRecommendedSongs(9)
+      if (resp && resp.code === 200 && resp.data) {
+        const recs: RecommendSongData[] = resp.data.map((s: RecommendSongApiData, index: number): RecommendSongData => {
+          const colors = ['#4A90D9', '#E67E22', '#7B68EE', '#2ECC71', '#E74C3C', '#3498DB', '#9B59B6', '#1ABC9C', '#F39C12']
+          const item: RecommendSongData = {
+            id: `rec_${s.id}`,
+            title: s.title,
+            artist: s.artist || '未知',
+            coverColor: colors[index % colors.length],
+            backendId: s.id,
+            coverUrl: s.coverUrl,
+            duration: s.duration
+          }
+          return item
+        })
+        this.recommendSongs = recs
+        this.recommendGroups = HomeData.chunkArray(recs, 3)
+      }
+    } catch (e) {
+      hilog.warn(DOMAIN, 'MainPage', 'loadRecommend failed: %{public}s', (e as Error).message)
+      // fallback to mock
+      this.recommendSongs = HomeData.getRecommendSongs()
+      this.recommendGroups = HomeData.chunkArray(this.recommendSongs, 3)
+    } finally {
+      this.recommendLoading = false
+    }
   }
 
   build() {
@@ -80,7 +171,8 @@ export struct MainPage {
           Divider().color('#333333').strokeWidth(0.5)
 
           MiniPlayerBar({
-            onBarClick: () => { this.navPathStack.pushPathByName('PlayerPage', '') }
+            onBarClick: () => { this.navPathStack.pushPathByName('PlayerPage', '') },
+            onOpenPlaylist: () => { this.playlistDrawerVisible = true }
           })
 
           BottomTabBar({
@@ -97,7 +189,25 @@ export struct MainPage {
           open: this.drawerOpen,
           onClose: () => { this.closeDrawer() },
           onNavigateToFavorites: () => { this.navPathStack.pushPathByName('FavoritesPage', '') },
+          onNavigateToProfile: () => { this.navPathStack.pushPathByName('UserProfilePage', '') },
           onLogout: () => { this.onLogout() }
+        })
+
+        PlaylistDrawer({
+          visible: this.playlistDrawerVisible,
+          onClose: () => { this.playlistDrawerVisible = false }
+        })
+
+        PlaylistManageDrawer({
+          visible: this.manageDrawerVisible,
+          viewMode: this.playlistViewMode,
+          defaultCategory: this.playlistDefaultCategory,
+          onClose: () => { this.manageDrawerVisible = false },
+          onViewModeChange: (mode: number) => { this.playlistViewMode = mode },
+          onCreatePlaylist: () => {
+            this.createDialogTrigger++
+          },
+          onDefaultCategoryChange: (cat: number) => { this.playlistDefaultCategory = cat }
         })
       }
       .width('100%').height('100%')
@@ -129,6 +239,45 @@ export struct MainPage {
         FavoritesPage({ pathStack: this.navPathStack })
       }
       .hideTitleBar(true)
+    } else if (name === 'HistoryPage') {
+      NavDestination() {
+        HistoryPage({ pathStack: this.navPathStack })
+      }
+      .hideTitleBar(true)
+    } else if (name === 'SearchPage') {
+      NavDestination() {
+        SearchPage({ pathStack: this.navPathStack })
+      }
+      .hideTitleBar(true)
+    } else if (name === 'LevelPage') {
+      NavDestination() {
+        LevelPage({ pathStack: this.navPathStack })
+      }
+      .hideTitleBar(true)
+    } else if (name === 'FollowingPage') {
+      NavDestination() {
+        FollowingPage({ pathStack: this.navPathStack })
+      }
+      .hideTitleBar(true)
+    } else if (name === 'FollowersPage') {
+      NavDestination() {
+        FollowersPage({ pathStack: this.navPathStack })
+      }
+      .hideTitleBar(true)
+    } else if (name === 'UserProfilePage') {
+      NavDestination() {
+        UserProfilePage({ pathStack: this.navPathStack })
+      }
+      .hideTitleBar(true)
+    } else if (name === 'CommentPage') {
+      NavDestination() {
+        CommentPage({
+          pathStack: this.navPathStack,
+          targetType: (param as Record<string, number>)?.targetType ?? 0,
+          targetId: (param as Record<string, number>)?.targetId ?? 0
+        })
+      }
+      .hideTitleBar(true)
     }
   }
 
@@ -142,6 +291,27 @@ export struct MainPage {
     animateTo({ duration: 280, curve: Curve.EaseOut }, () => { this.drawerOpen = false })
   }
 
+  private async toggleFollowSong(backendId: number): Promise<void> {
+    const idx = this.favoriteSongBackendIds.indexOf(backendId)
+    try {
+      if (idx >= 0) {
+        await NetworkService.removeFavorite(backendId)
+        const newIds = this.favoriteSongBackendIds.concat([])
+        newIds.splice(idx, 1)
+        this.favoriteSongBackendIds = newIds
+        AppStorage.setOrCreate('favoriteCount', Math.max(0, (AppStorage.get<number>('favoriteCount') ?? 0) - 1))
+        promptAction.showToast({ message: '已取消关注' })
+      } else {
+        await NetworkService.addFavorite(backendId)
+        this.favoriteSongBackendIds = this.favoriteSongBackendIds.concat([backendId])
+        AppStorage.setOrCreate('favoriteCount', (AppStorage.get<number>('favoriteCount') ?? 0) + 1)
+        promptAction.showToast({ message: '已关注' })
+      }
+    } catch (e) {
+      promptAction.showToast({ message: '操作失败，请稍后重试' })
+    }
+  }
+
   // ==================== Tab Builders ====================
 
   @Builder
@@ -152,11 +322,31 @@ export struct MainPage {
       recommendGroups: this.recommendGroups,
       recommendGroupHeight: this.recommendGroupHeight,
       recommendPageIndex: this.recommendPageIndex,
+      favoriteBackendIds: this.favoriteSongBackendIds,
       onOpenDrawer: () => { this.openDrawer() },
       onPageChange: (index: number) => { this.recommendPageIndex = index },
       onNavigateToPlaylist: (playlistId: number) => {
         const param: Record<string, number> = { 'playlistId': playlistId }
         this.navPathStack.pushPathByName('PlaylistPage', param)
+      },
+      onPlaySong: (song: RecommendSongData) => {
+        if (song.backendId === undefined) return
+        const streamUrl = `${AppConfig.apiBaseUrl}/api/songs/${song.backendId}/stream.mp3`
+        const coverUrl = song.coverUrl ?? `${AppConfig.apiBaseUrl}/api/songs/${song.backendId}/cover`
+        const s = Song.create({
+          id: `online_${song.backendId}`,
+          title: song.title,
+          artist: song.artist || '未知',
+          duration: (song.duration || 0) * 1000,
+          filePath: streamUrl,
+          coverUrl: coverUrl,
+          source: 1,
+          scanTime: Date.now()
+        })
+        AudioService.playSong(s)
+      },
+      onFollowSong: (backendId: number) => {
+        this.toggleFollowSong(backendId)
       }
     })
   }
@@ -165,7 +355,8 @@ export struct MainPage {
   buildSearchTab() {
     SearchTab({
       topPadding: this.topPadding,
-      onOpenDrawer: () => { this.openDrawer() }
+      onOpenDrawer: () => { this.openDrawer() },
+      onNavigateToSearch: () => { this.navPathStack.pushPathByName('SearchPage', '') }
     })
   }
 
@@ -204,16 +395,28 @@ export struct MainPage {
       topPadding: this.topPadding,
       profileData: this.profileData,
       profileButtons: this.profileButtons,
-      playlists: this.playlists,
       contentTabIndex: this.profileContentTab,
       categoryIndex: this.playlistCategoryIndex,
-      playlistCategories: this.playlistCategories,
+      playlistViewMode: this.playlistViewMode,
+      createDialogTrigger: this.createDialogTrigger,
       onOpenDrawer: () => { this.openDrawer() },
+      onOpenManageDrawer: () => { this.manageDrawerVisible = true },
       onContentTabChange: (index: number) => { this.profileContentTab = index },
       onCategoryChange: (index: number) => { this.playlistCategoryIndex = index },
       onButtonClick: (index: number) => {
+        if (index === 0) {
+          this.navPathStack.pushPathByName('HistoryPage', '')
+          return
+        }
         promptAction.showToast({ message: this.profileButtons[index].label + '（即将上线）' })
-      }
+      },
+      onNavigateToPlaylist: (id: number) => {
+        const param: Record<string, number> = { 'playlistId': id }
+        this.navPathStack.pushPathByName('PlaylistPage', param)
+      },
+      onNavigateFollowing: () => { this.navPathStack.pushPathByName('FollowingPage', '') },
+      onNavigateFollowers: () => { this.navPathStack.pushPathByName('FollowersPage', '') },
+      onNavigateLevel: () => { this.navPathStack.pushPathByName('LevelPage', '') }
     })
   }
 
@@ -270,7 +473,7 @@ export struct MainPage {
       await this.playerViewModel.playSong(song)
     } catch (err) {
       this.scanTip = '获取测试音频失败'
-      hilog.warn(0x0000, 'MainPage', 'Download test audio failed: %{public}s', (err as Error).message)
+      hilog.warn(DOMAIN, 'MainPage', 'Download test audio failed: %{public}s', (err as Error).message)
       promptAction.showToast({ message: '获取测试音频失败，请检查网络' })
     }
   }

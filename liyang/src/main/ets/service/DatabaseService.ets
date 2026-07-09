@@ -36,8 +36,12 @@ export class DatabaseService {
     const record: relationalStore.ValuesBucket = {}
     const count = resultSet.columnCount
     for (let i = 0; i < count; i++) {
-      const name = resultSet.getColumnName(i)
-      record[name] = resultSet.isColumnNull(i) ? '' : resultSet.getString(i)
+      try {
+        const name = resultSet.getColumnName(i)
+        record[name] = resultSet.isColumnNull(i) ? '' : resultSet.getString(i)
+      } catch (error) {
+        // TODO: Implement error handling.
+      }
     }
     return record
   }
@@ -47,10 +51,14 @@ export class DatabaseService {
     factory: (row: relationalStore.ValuesBucket) => T
   ): Promise<T[]> {
     const results: T[] = []
-    while (resultSet.goToNextRow()) {
-      results.push(factory(DatabaseService.buildRecord(resultSet)))
+    try {
+      while (resultSet.goToNextRow()) {
+        results.push(factory(DatabaseService.buildRecord(resultSet)))
+      }
+      resultSet.close()
+    } catch (error) {
+      // TODO: Implement error handling.
     }
-    resultSet.close()
     return results
   }
 
@@ -83,7 +91,11 @@ export class DatabaseService {
 
   static async insertSong(song: Song): Promise<void> {
     const store = DatabaseService.getStore()
-    await store.insert('song', song.toValuesBucket(), relationalStore.ConflictResolution.ON_CONFLICT_REPLACE)
+    try {
+      await store.insert('song', song.toValuesBucket(), relationalStore.ConflictResolution.ON_CONFLICT_REPLACE)
+    } catch (error) {
+      // TODO: Implement error handling.
+    }
   }
 
   static async insertSongs(songs: Song[]): Promise<void> {
@@ -91,8 +103,8 @@ export class DatabaseService {
       return
     }
     const store = DatabaseService.getStore()
-    store.beginTransaction()
     try {
+      store.beginTransaction()
       for (const song of songs) {
         await store.insert('song', song.toValuesBucket(), relationalStore.ConflictResolution.ON_CONFLICT_REPLACE)
       }

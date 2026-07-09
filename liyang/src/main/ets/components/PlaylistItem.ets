@@ -10,11 +10,8 @@ import { CachedImage } from './CachedImage'
 export struct PlaylistItem {
   @Prop name: string = ''
   @Prop songCount: number = 0
-  @Prop playCount: string = ''
-  @Prop creatorName: string = ''
   @Prop coverColor: string = '#333333'
   @Prop coverUrl: string = ''
-  @Prop isFavorite: boolean = false
   onItemClick: () => void = () => {}
   onMoreClick: () => void = () => {}
 
@@ -52,48 +49,26 @@ export struct PlaylistItem {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .margin({ bottom: 3 })
 
-        Text(this.songCount.toString() + '首 · 播放 ' + this.playCount + '次')
+        Text(this.songCount.toString() + '首')
           .fontSize(11)
           .fontColor('#999999')
           .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       .margin({ left: 12 })
 
-      if (this.isFavorite) {
-        Row() {
-          Image($rawfile('icon_music.svg'))
-            .width(12)
-            .height(12)
-            .fillColor('#FFFFFF')
-            .margin({ right: 4 })
-
-          Text('心动模式')
-            .fontSize(11)
-            .fontColor('#FFFFFF')
-        }
-        .height(28)
-        .padding({ left: 8, right: 10 })
-        .borderRadius(14)
-        .backgroundColor('#2E2E2E')
-        .onClick(() => {
-          this.onMoreClick()
-        })
-      } else {
-        Button() {
-          Text('···')
-            .fontSize(14)
-            .fontColor('#999999')
-        }
-        .width(32)
-        .height(32)
-        .backgroundColor(Color.Transparent)
-        .onClick(() => {
-          this.onMoreClick()
-        })
+      Button() {
+        Text('···')
+          .fontSize(14)
+          .fontColor('#999999')
       }
+      .width(32)
+      .height(32)
+      .backgroundColor(Color.Transparent)
+      .onClick(() => {
+        this.onMoreClick()
+      })
     }
     .width('100%')
     .height(60)

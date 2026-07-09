@@ -14,6 +14,7 @@
 import { AudioService, AudioState } from '../service/AudioService'
 import { LyricsView, LyricsParser, LrcLine } from '../components/LyricsView'
 import { CachedImage } from '../components/CachedImage'
+import { PlaylistDrawer } from '../components/PlaylistDrawer'
 import { LyricsCacheService } from '../service/LyricsCacheService'
 import { NetworkService } from '../service/NetworkService'
 import { AuthService } from '../service/AuthService'
@@ -57,6 +58,7 @@ export struct PlayerPage {
   @State lyricLines: LrcLine[] = []
   @State coverPath: string = ''
   @State discRotation: number = 0
+  @State playlistDrawerVisible: boolean = false
 
   private currentSong: Song | null = null
   private stateHandler: ((state: AudioState) => void) | null = null
@@ -209,6 +211,20 @@ export struct PlayerPage {
     return -1
   }
 
+  private openComments(): void {
+    if (this.currentSong === null) {
+      promptAction.showToast({ message: '暂无播放歌曲' })
+      return
+    }
+    const backendId = this.extractBackendId(this.currentSong)
+    if (backendId < 0) {
+      promptAction.showToast({ message: '本地曲目暂不支持评论' })
+      return
+    }
+    const p: Record<string, number> = { 'targetType': 1, 'targetId': backendId }
+    this.pathStack.pushPathByName('CommentPage', p)
+  }
+
   /**
    * 切换收藏: 乐观UI先翻转, 然后调后端 + 本地DB
    */
@@ -243,6 +259,7 @@ export struct PlayerPage {
       if (wasLiked) {
         await NetworkService.removeFavorite(backendId)
         await DatabaseService.removeFavorite(userId, `online_${backendId}`)
+        AppStorage.setOrCreate('favoriteCount', Math.max(0, (AppStorage.get<number>('favoriteCount') ?? 0) - 1))
       } else {
         await NetworkService.addFavorite(backendId)
         const fav = Favorite.create({
@@ -251,6 +268,7 @@ export struct PlayerPage {
           favoriteTime: Date.now()
         })
         await DatabaseService.addFavorite(fav)
+        AppStorage.setOrCreate('favoriteCount', (AppStorage.get<number>('favoriteCount') ?? 0) + 1)
       }
     } catch (err) {
       // 失败回退
@@ -310,31 +328,40 @@ export struct PlayerPage {
   }
 
   build() {
-    Column() {
-      Row()
-        .width('100%')
-        .height(44)
+    Stack({ alignContent: Alignment.Bottom }) {
+      Column() {
+        Row()
+          .width('100%')
+          .height(44)
 
-      this.buildNavBar()
+        this.buildNavBar()
 
-      Scroll() {
-        Column() {
-          this.buildRecordArea()
-          this.buildSongInfo()
-          this.buildProgressBar()
-          this.buildMainControls()
-          this.buildBottomAuxBar()
+        Scroll() {
+          Column() {
+            this.buildRecordArea()
+            this.buildSongInfo()
+            this.buildProgressBar()
+            this.buildMainControls()
+            this.buildBottomAuxBar()
+          }
+          .width('100%')
+          .padding({ bottom: 24 })
         }
-        .width('100%')
-        .padding({ bottom: 24 })
+        .layoutWeight(1)
+        .scrollBar(BarState.Off)
+        .scrollable(ScrollDirection.Vertical)
       }
-      .layoutWeight(1)
-      .scrollBar(BarState.Off)
-      .scrollable(ScrollDirection.Vertical)
+      .width('100%')
+      .height('100%')
+      .backgroundColor(BG_PAGE)
+
+      PlaylistDrawer({
+        visible: this.playlistDrawerVisible,
+        onClose: () => { this.playlistDrawerVisible = false }
+      })
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(BG_PAGE)
   }
 
   // ==================== 导航栏 ====================
@@ -625,6 +652,7 @@ export struct PlayerPage {
         .width(28)
         .height(28)
         .backgroundColor(Color.Transparent)
+        .onClick(() => { this.openComments() })
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
@@ -644,6 +672,9 @@ export struct PlayerPage {
           .padding({ left: 10, right: 10, top: 2, bottom: 2 })
           .borderRadius(10)
           .border({ width: 1, color: '#555555' })
+          .onClick(() => {
+            promptAction.showToast({ message: '关注功能即将上线' })
+          })
       }
       .width('100%')
       .margin({ top: 10 })
@@ -758,7 +789,9 @@ export struct PlayerPage {
         .backgroundColor(RED_ACCENT)
         .shadow({ radius: 16, color: RED_ACCENT, offsetX: 0, offsetY: 0 })
         .onClick(() => {
-          if (AudioService.getState() === AudioState.PLAYING) {
+          const st = AudioService.getState()
+          if (st === AudioState.LOADING) return
+          if (st === AudioState.PLAYING) {
             AudioService.pause()
           } else {
             AudioService.play()
@@ -793,6 +826,9 @@ export struct PlayerPage {
         .width(28)
         .height(28)
         .backgroundColor(Color.Transparent)
+        .onClick(() => {
+          this.playlistDrawerVisible = true
+        })
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
@@ -823,6 +859,7 @@ export struct PlayerPage {
       .width(36)
       .height(36)
       .backgroundColor(Color.Transparent)
+      .onClick(() => { this.openComments() })
 
       Blank()
 

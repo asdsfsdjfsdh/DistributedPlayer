@@ -43,6 +43,8 @@ export class PlayerViewModel {
         this.barState = PlayerBarState.EMPTY
         break
       case AudioState.LOADING:
+        this.barState = PlayerBarState.LOADING
+        break
       case AudioState.READY:
       case AudioState.PAUSED:
         this.barState = PlayerBarState.PAUSED
@@ -93,6 +95,7 @@ export class PlayerViewModel {
 
   togglePlay(): void {
     const state = AudioService.getState()
+    if (state === AudioState.LOADING) return
     if (state === AudioState.PLAYING) {
       AudioService.pause()
     } else if (state === AudioState.PAUSED || state === AudioState.READY) {

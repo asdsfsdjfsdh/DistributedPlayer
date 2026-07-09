@@ -21,7 +21,7 @@ const TAG = 'CachedImage'
 
 @Component
 export struct CachedImage {
-  @Prop url: string = ''
+  @Prop @Watch('onUrlChange') url: string = ''
   @Prop imgWidth: Length = '100%'
   @Prop imgHeight: Length = '100%'
   @Prop imgRadius: number = 0
@@ -37,6 +37,17 @@ export struct CachedImage {
   private isLoading: boolean = false
 
   aboutToAppear(): void {
+    this.tryLoad()
+  }
+
+  onUrlChange(): void {
+    hilog.info(DOMAIN, TAG, 'onUrlChange: %{public}s -> %{public}s', this.lastLoadedUrl.substring(0, 40), this.url.substring(0, 40))
+    if (this.url !== this.lastLoadedUrl) {
+      this.tryLoad()
+    }
+  }
+
+  private tryLoad(): void {
     if (this.url.length === 0) {
       this.localPath = ''
       this.failed = true

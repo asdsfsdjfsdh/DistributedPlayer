@@ -1,13 +1,9 @@
 /**
  * SearchTab — 搜索页 Tab
  *
- * 分类入口模块（深色 #111111）：
- *  - 顶部5项功能图标栏（排行榜 / 歌手 / 曲风 / 新歌新碟 / 听书），全宽均分
- *  - 双列分类卡片网格：封面图 + 底部半透明黑色渐变遮罩 + 左下角主/副标题
- *
- * 与 HomeTab 同级，由 MainPage 的「搜索」TabContent 承载。
+ * 胶囊搜索栏 + 分类入口模块（5项功能图标 + 双列分类卡片）
  */
-import { TabNavBar } from './TabNavBar'
+import { SearchBar } from './SearchBar'
 import { CachedImage } from './CachedImage'
 import { promptAction } from '@kit.ArkUI'
 
@@ -26,6 +22,7 @@ interface CategoryCardData {
 export struct SearchTab {
   @Prop topPadding: number = 10
   onOpenDrawer: () => void = () => {}
+  onNavigateToSearch: () => void = () => {}
 
   private readonly entries: TopEntryData[] = [
     { label: '排行榜', icon: $rawfile('icon_ranking.svg') },
@@ -36,14 +33,14 @@ export struct SearchTab {
   ]
 
   private readonly cards: CategoryCardData[] = [
-    { title: '官方电音榜', subtitle: '每周更新 · 50首', coverUrl: 'https://picsum.photos/seed/c1/360/220' },
+    { title: '官方电音榜', subtitle: '每周更新 50首', coverUrl: 'https://picsum.photos/seed/c1/360/220' },
     { title: '华语流行', subtitle: '潮流华语精选', coverUrl: 'https://picsum.photos/seed/c2/360/220' },
     { title: '欧美热门', subtitle: 'Billboard 排行', coverUrl: 'https://picsum.photos/seed/c3/360/220' },
     { title: '电子音浪', subtitle: 'EDM 舞曲大赏', coverUrl: 'https://picsum.photos/seed/c4/360/220' },
     { title: '新歌速递', subtitle: '本周新碟首发', coverUrl: 'https://picsum.photos/seed/c5/360/220' },
     { title: '日韩风向', subtitle: 'J-POP / K-POP', coverUrl: 'https://picsum.photos/seed/c6/360/220' },
     { title: '民谣现场', subtitle: '不插电精选', coverUrl: 'https://picsum.photos/seed/c7/360/220' },
-    { title: '有声书馆', subtitle: '听书 · 相声 · 广播剧', coverUrl: 'https://picsum.photos/seed/c8/360/220' }
+    { title: '有声书馆', subtitle: '听书 相声 广播剧', coverUrl: 'https://picsum.photos/seed/c8/360/220' }
   ]
 
   build() {
@@ -51,8 +48,8 @@ export struct SearchTab {
       Column() {
         Scroll() {
           Column() {
-            Blank(this.topPadding + 44)
-            this.buildTopIconBar()
+            Blank(this.topPadding + 56)
+
             this.buildCategoryGrid()
             Blank(40)
           }
@@ -67,42 +64,29 @@ export struct SearchTab {
       .height('100%')
       .backgroundColor('#111111')
 
-      TabNavBar({
-        title: '搜索',
-        topPadding: this.topPadding,
-        onMenuClick: () => this.onOpenDrawer()
-      })
+      Row() {
+        Image($rawfile('icon_playlist.svg'))
+          .width(22)
+          .height(22)
+          .fillColor('#E6D5C0')
+          .margin({ right: 12 })
+          .onClick(() => this.onOpenDrawer())
+
+        SearchBar({
+          placeholder: '搜索',
+          readonly: true,
+          onSearch: () => { this.onNavigateToSearch() }
+        })
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .height(56)
+      .padding({ left: 16, right: 16, top: this.topPadding })
+      .backgroundColor('#111111')
     }
     .width('100%')
     .layoutWeight(1)
   }
-
-  // ==================== 顶部5项功能图标栏 ====================
-
-  @Builder
-  buildTopIconBar() {
-    Row() {
-      ForEach(this.entries, (entry: TopEntryData) => {
-        Column() {
-          Image(entry.icon)
-            .width(48)
-            .height(48)
-          Text(entry.label)
-            .fontSize(13)
-            .fontColor('#FFFFFF')
-            .margin({ top: 8 })
-        }
-        .layoutWeight(1)
-        .alignItems(HorizontalAlign.Center)
-        .onClick(() => this.onEntryClick(entry.label))
-      })
-    }
-    .width('100%')
-    .padding({ left: 16, right: 16, top: 6, bottom: 6 })
-    .margin({ bottom: 20 })
-  }
-
-  // ==================== 双列分类卡片网格 ====================
 
   @Builder
   buildCategoryGrid() {
@@ -131,7 +115,6 @@ export struct SearchTab {
         fallbackColor: '#2A2A2A'
       })
 
-      // 底部「从下往上」的半透明黑色渐变遮罩（透明 0 → 60% #00000099）
       Column()
         .width('100%')
         .aspectRatio(1.6)
@@ -140,7 +123,6 @@ export struct SearchTab {
           colors: [['#00000099', 0.0], ['#00000000', 1.0]]
         })
 
-      // 左下角主/副标题
       Column() {
         Text(card.title)
           .fontSize(19)
@@ -163,24 +145,6 @@ export struct SearchTab {
     .aspectRatio(1.6)
     .borderRadius(12)
     .clip(true)
-    .onClick(() => this.onCardClick(card.title))
-  }
-
-  // ==================== 交互 ====================
-
-  private onEntryClick(label: string): void {
-    try {
-      promptAction.showToast({ message: label + '（即将上线）' })
-    } catch (error) {
-      // TODO: Implement error handling.
-    }
-  }
-
-  private onCardClick(title: string): void {
-    try {
-      promptAction.showToast({ message: '进入分类: ' + title })
-    } catch (error) {
-      // TODO: Implement error handling.
-    }
+    .onClick(() => promptAction.showToast({ message: '进入分类: ' + card.title }))
   }
 }
