@@ -34,6 +34,7 @@ export struct MiniPlayerBar {
   /** 远端设备播放会话 */
   @State remoteSession: PlaybackSession | null = null
   @State remoteLoading: boolean = false
+  @StorageLink('remoteSessionTrigger') @Watch('onRemoteSessionTrigger') remoteSessionTrigger: number = 0
   onBarClick: () => void = () => {}
   onOpenPlaylist: () => void = () => {}
 
@@ -42,6 +43,7 @@ export struct MiniPlayerBar {
   private rotationTimer: number = -1
 
   aboutToAppear(): void {
+    AppStorage.setOrCreate('remoteSessionTrigger', 0)
     this.stateHandler = (state: AudioState) => {
       this.onAudioStateChange(state)
     }
@@ -160,6 +162,10 @@ export struct MiniPlayerBar {
     } catch (_) {
       this.remoteSession = null
     }
+  }
+
+  onRemoteSessionTrigger(): void {
+    this.checkRemoteSession()
   }
 
   private async onSyncRemotePlayback(): Promise<void> {

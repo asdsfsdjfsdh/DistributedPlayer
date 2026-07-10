@@ -4,10 +4,12 @@ import { PlaybackSession } from '../model/PlaybackSession'
 import { DatabaseService } from './DatabaseService'
 import { Song } from '../model/Song'
 import { hilog } from '@kit.PerformanceAnalysisKit'
+import { AppStorage } from '@kit.ArkUI'
 
 const DOMAIN = 0x0014
 const TAG = 'PlaybackStateService'
 const REPORT_INTERVAL_MS = 15000
+const POLL_INTERVAL_MS = 10000
 const MAX_REPORT_FAILURES = 5
 
 interface PlaybackStateResp {
@@ -32,10 +34,12 @@ interface SongDetailResp {
 
 export class PlaybackStateService {
   private static reportTimer: number = -1
+  private static pollTimer: number = -1
   private static seekTimer: number = -1
   private static stateHandler: ((state: AudioState) => void) | null = null
   private static initialized: boolean = false
   private static consecutiveFailures: number = 0
+  private static lastRemoteUpdatedAt: string = ''
 
   static init(): void {
     if (PlaybackStateService.initialized) return
@@ -46,6 +50,8 @@ export class PlaybackStateService {
     }
     AudioService.addStateListener(PlaybackStateService.stateHandler)
 
+    PlaybackStateService.startPollTimer()
+
     hilog.info(DOMAIN, TAG, 'PlaybackStateService initialized')
   }
 
@@ -55,6 +61,7 @@ export class PlaybackStateService {
       PlaybackStateService.stateHandler = null
     }
     PlaybackStateService.stopReportTimer()
+    PlaybackStateService.stopPollTimer()
     PlaybackStateService.cancelSeekTimer()
     PlaybackStateService.initialized = false
   }
@@ -90,6 +97,44 @@ export class PlaybackStateService {
     if (PlaybackStateService.reportTimer !== -1) {
       clearInterval(PlaybackStateService.reportTimer)
       PlaybackStateService.reportTimer = -1
+    }
+  }
+
+  private static startPollTimer(): void {
+    PlaybackStateService.stopPollTimer()
+    if (NetworkService.getToken().length === 0) return
+    PlaybackStateService.pollTimer = setInterval(() => {
+      PlaybackStateService.pollRemoteState()
+    }, POLL_INTERVAL_MS)
+  }
+
+  private static stopPollTimer(): void {
+    if (PlaybackStateService.pollTimer !== -1) {
+      clearInterval(PlaybackStateService.pollTimer)
+      PlaybackStateService.pollTimer = -1
+    }
+  }
+
+  private static async pollRemoteState(): Promise<void> {
+    if (NetworkService.getToken().length === 0) return
+    try {
+      const session = await PlaybackStateService.fetchRemoteState()
+      if (session !== null) {
+        const key = session.updatedAt
+        if (key !== PlaybackStateService.lastRemoteUpdatedAt) {
+          PlaybackStateService.lastRemoteUpdatedAt = key
+          const trigger = (AppStorage.get<number>('remoteSessionTrigger') ?? 0) + 1
+          AppStorage.setOrCreate('remoteSessionTrigger', trigger)
+          hilog.info(DOMAIN, TAG, '远端设备播放状态已更新')
+        }
+      } else {
+        if (PlaybackStateService.lastRemoteUpdatedAt !== '') {
+          PlaybackStateService.lastRemoteUpdatedAt = ''
+          const trigger = (AppStorage.get<number>('remoteSessionTrigger') ?? 0) + 1
+          AppStorage.setOrCreate('remoteSessionTrigger', trigger)
+        }
+      }
+    } catch (_) {
     }
   }
 
