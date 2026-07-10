@@ -41,6 +41,8 @@ export class AudioService {
   private static currentIndex: number = -1
   private static currentTime: number = 0
   private static duration: number = 0
+  /** 播放倍速（1.0 = 正常速度），切歌后保持 */
+  private static playbackSpeed: number = 1.0
 
   private static stateListeners: StateCallback[] = []
   private static progressListeners: ProgressCallback[] = []
@@ -74,6 +76,37 @@ export class AudioService {
   static getDuration(): number { return AudioService.duration }
   static getPlaylist(): Song[] { return AudioService.playlist }
   static getCurrentIndex(): number { return AudioService.currentIndex }
+  static getSpeed(): number { return AudioService.playbackSpeed }
+
+  /** 数值倍速 → AVPlayer 枚举 */
+  private static mapSpeed(speed: number): media.PlaybackSpeed {
+    if (speed <= 0.5) return media.PlaybackSpeed.SPEED_FORWARD_0_50_X
+    if (speed <= 0.75) return media.PlaybackSpeed.SPEED_FORWARD_0_75_X
+    if (speed <= 1.0) return media.PlaybackSpeed.SPEED_FORWARD_1_00_X
+    if (speed <= 1.25) return media.PlaybackSpeed.SPEED_FORWARD_1_25_X
+    if (speed <= 1.5) return media.PlaybackSpeed.SPEED_FORWARD_1_50_X
+    return media.PlaybackSpeed.SPEED_FORWARD_2_00_X
+  }
+
+  /** 设置播放倍速，保存并在可播放态时立即生效 */
+  static setSpeed(speed: number): void {
+    AudioService.playbackSpeed = speed
+    AudioService.applySpeed()
+  }
+
+  /** 将当前倍速应用到 AVPlayer（仅在可用状态下） */
+  private static applySpeed(): void {
+    if (AudioService.avPlayer === null) return
+    const state = AudioService.audioState
+    if (state === AudioState.PLAYING || state === AudioState.PAUSED ||
+        state === AudioState.READY || state === AudioState.COMPLETED) {
+      try {
+        AudioService.avPlayer.setSpeed(AudioService.mapSpeed(AudioService.playbackSpeed))
+      } catch (err) {
+        hilog.warn(DOMAIN, TAG, 'setSpeed failed: %{public}s', (err as Error).message)
+      }
+    }
+  }
 
   static getCurrentSong(): Song | null {
     if (AudioService.currentIndex >= 0 && AudioService.currentIndex < AudioService.playlist.length) {
@@ -292,6 +325,10 @@ export class AudioService {
 
       await AudioService.avPlayer.play()
       AudioService.setState(AudioState.PLAYING)
+      // 切歌后保持用户选择的倍速
+      if (AudioService.playbackSpeed !== 1.0) {
+        AudioService.applySpeed()
+      }
       const ps = AudioService.getCurrentSong()
       if (ps !== null) {
         ps.playCount++

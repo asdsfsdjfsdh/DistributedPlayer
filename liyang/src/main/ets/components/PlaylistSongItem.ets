@@ -3,6 +3,7 @@
  *
  * 48vp 方形封面(网络封面优先, 无则微渐变占位) + 歌名(含可选标签) + 歌手-专辑 + 三点更多
  * 行高 60vp，无边框线，紧凑精致
+ * 三点按钮可点击，触发 onMoreClick 回调（打开 SongActionSheet）
  */
 import { CachedImage } from './CachedImage'
 
@@ -16,6 +17,7 @@ export struct PlaylistSongItem {
   @Prop coverUrl: string = ''
   @Prop tag: string = ''
   onPlay: () => void = () => {}
+  onMoreClick: () => void = () => {}
 
   build() {
     Row() {
@@ -78,7 +80,7 @@ export struct PlaylistSongItem {
       .layoutWeight(1)
       .margin({ left: 12 })
 
-      // 三点更多 — 18vp 纤细
+      // 三点更多 — 可点击
       Row() {
         Column().width(2.5).height(2.5).borderRadius(1.25).backgroundColor('#888888')
         Column().width(2.5).height(2.5).borderRadius(1.25).backgroundColor('#888888').margin({ left: 4 })
@@ -88,6 +90,9 @@ export struct PlaylistSongItem {
       .height(24)
       .justifyContent(FlexAlign.Center)
       .alignItems(VerticalAlign.Center)
+      .onClick(() => {
+        this.onMoreClick()
+      })
     }
     .width('100%')
     .height(60)

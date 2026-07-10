@@ -7,6 +7,8 @@ import { PlaylistSongItem } from '../components/PlaylistSongItem'
 import { MiniPlayerBar } from '../components/MiniPlayerBar'
 import { SongCollectionHeader } from '../components/SongCollectionHeader'
 import { PlaylistDrawer } from '../components/PlaylistDrawer'
+import { SongActionSheet, SongActionInfo } from '../components/SongActionSheet'
+import { DownloadService } from '../service/DownloadService'
 import { NetworkService, FavoriteSongData } from '../service/NetworkService'
 import { AudioService } from '../service/AudioService'
 import { AppConfig } from '../common/AppConfig'
@@ -33,6 +35,10 @@ export struct FavoritesPage {
   @State totalCount: number = 0
   @StorageLink('favoritePlayCount') playCount: number = 0
   @State playlistDrawerVisible: boolean = false
+  @State songActionSheetVisible: boolean = false
+  @State selectedSong: SongActionInfo = {
+    backendId: 0, title: '', artist: '', coverUrl: '', isFavorited: false, songId: ''
+  }
 
   aboutToAppear(): void {
     this.loadPage(1)
@@ -175,6 +181,17 @@ export struct FavoritesPage {
                   coverColor: this.getCoverColor(index),
                   onPlay: () => {
                     this.playSong(index)
+                  },
+                  onMoreClick: () => {
+                    this.selectedSong = {
+                      backendId: song.id,
+                      title: song.title,
+                      artist: song.artist || '未知',
+                      coverUrl: song.coverUrl || '',
+                      isFavorited: true,
+                      songId: `online_${song.id}`
+                    }
+                    this.songActionSheetVisible = true
                   }
                 })
                   .gesture(
@@ -257,6 +274,19 @@ export struct FavoritesPage {
       PlaylistDrawer({
         visible: this.playlistDrawerVisible,
         onClose: () => { this.playlistDrawerVisible = false }
+      })
+
+      SongActionSheet({
+        visible: this.songActionSheetVisible,
+        songInfo: this.selectedSong,
+        onClose: () => { this.songActionSheetVisible = false },
+        onDownload: (backendId: number, songId: string, title: string, artist: string, coverUrl: string) => {
+          DownloadService.startDownload(backendId, songId, title, artist, coverUrl)
+          promptAction.showToast({ message: '开始下载' })
+        },
+        onToggleFavorite: (backendId: number) => {
+          this.removeFavorite(this.songs.findIndex((s: FavoriteSongData) => s.id === backendId))
+        }
       })
     }
     .width('100%')

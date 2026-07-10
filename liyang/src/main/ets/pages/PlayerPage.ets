@@ -15,6 +15,7 @@ import { AudioService, AudioState } from '../service/AudioService'
 import { LyricsView, LyricsParser, LrcLine } from '../components/LyricsView'
 import { CachedImage } from '../components/CachedImage'
 import { PlaylistDrawer } from '../components/PlaylistDrawer'
+import { SpeedDialog } from '../components/SpeedDialog'
 import { LyricsCacheService } from '../service/LyricsCacheService'
 import { NetworkService } from '../service/NetworkService'
 import { AuthService } from '../service/AuthService'
@@ -59,14 +60,25 @@ export struct PlayerPage {
   @State coverPath: string = ''
   @State discRotation: number = 0
   @State playlistDrawerVisible: boolean = false
+  @State playbackSpeed: number = 1.0
 
   private currentSong: Song | null = null
   private stateHandler: ((state: AudioState) => void) | null = null
   private progressHandler: ((t: number, d: number) => void) | null = null
   private rotationTimer: number = -1
 
+  private speedDialogController: CustomDialogController = new CustomDialogController({
+    builder: SpeedDialog({
+      onSelect: (speed: number): void => { this.onSpeedSelected(speed) }
+    }),
+    autoCancel: true,
+    alignment: DialogAlignment.Center,
+    customStyle: true
+  })
+
   aboutToAppear(): void {
     hilog.info(DOMAIN, TAG, 'PlayerPage aboutToAppear')
+    this.playbackSpeed = AudioService.getSpeed()
     this.setupListeners()
     this.syncFromCurrentState()
   }
@@ -223,6 +235,22 @@ export struct PlayerPage {
     }
     const p: Record<string, number> = { 'targetType': 1, 'targetId': backendId }
     this.pathStack.pushPathByName('CommentPage', p)
+  }
+
+  private openSpeedDialog(): void {
+    this.speedDialogController.open()
+  }
+
+  private onSpeedSelected(speed: number): void {
+    AudioService.setSpeed(speed)
+    this.playbackSpeed = speed
+    promptAction.showToast({ message: '已切换至 ' + this.speedText(speed) + ' 倍速' })
+  }
+
+  private speedText(speed: number): string {
+    if (speed === 1.0) return '1.0x'
+    if (speed === 2.0) return '2.0x'
+    return speed.toString() + 'x'
   }
 
   /**
@@ -878,14 +906,15 @@ export struct PlayerPage {
       Blank()
 
       Button() {
-        Image($rawfile('icon_download.svg'))
-          .width(24)
-          .height(24)
-          .fillColor(ICON_MAIN)
+        Text(this.speedText(this.playbackSpeed))
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.playbackSpeed === 1.0 ? ICON_MAIN : '#C4A88C')
       }
-      .width(36)
+      .width(44)
       .height(36)
       .backgroundColor(Color.Transparent)
+      .onClick(() => { this.openSpeedDialog() })
 
       Blank()
 
@@ -900,6 +929,6 @@ export struct PlayerPage {
       .backgroundColor(Color.Transparent)
     }
     .width('100%')
-    .padding({ left: 48, right: 48, top: 28 })
+    .padding({ left: 40, right: 40, top: 28 })
   }
 }

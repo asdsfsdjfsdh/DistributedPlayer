@@ -8,6 +8,8 @@ import { PlaylistSongItem } from '../components/PlaylistSongItem'
 import { MiniPlayerBar } from '../components/MiniPlayerBar'
 import { SongCollectionHeader } from '../components/SongCollectionHeader'
 import { PlaylistDrawer } from '../components/PlaylistDrawer'
+import { SongActionSheet, SongActionInfo } from '../components/SongActionSheet'
+import { DownloadService } from '../service/DownloadService'
 import { NetworkService, PlaylistSongData, PlaylistDetailData } from '../service/NetworkService'
 import { AudioService } from '../service/AudioService'
 import { AppConfig } from '../common/AppConfig'
@@ -33,6 +35,10 @@ export struct PlaylistPage {
   @State isFavorited: boolean = false
   @State favoriteCollecting: boolean = false
   @State commentCount: number = 0
+  @State songActionSheetVisible: boolean = false
+  @State selectedSong: SongActionInfo = {
+    backendId: 0, title: '', artist: '', coverUrl: '', isFavorited: false, songId: ''
+  }
   private readonly coverColors: string[] = [
     '#4A90D9', '#E67E22', '#7B68EE', '#2ECC71', '#E74C3C',
     '#3498DB', '#9B59B6', '#1ABC9C', '#F39C12', '#D4885A'
@@ -208,6 +214,17 @@ export struct PlaylistPage {
                   coverColor: this.getCoverColor(index),
                   onPlay: () => {
                     this.playSong(index)
+                  },
+                  onMoreClick: () => {
+                    this.selectedSong = {
+                      backendId: song.id,
+                      title: song.title,
+                      artist: song.artist || '未知',
+                      coverUrl: song.coverUrl || '',
+                      isFavorited: false,
+                      songId: `online_${song.id}`
+                    }
+                    this.songActionSheetVisible = true
                   }
                 })
               })
@@ -273,6 +290,19 @@ export struct PlaylistPage {
       PlaylistDrawer({
         visible: this.playlistDrawerVisible,
         onClose: () => { this.playlistDrawerVisible = false }
+      })
+
+      SongActionSheet({
+        visible: this.songActionSheetVisible,
+        songInfo: this.selectedSong,
+        onClose: () => { this.songActionSheetVisible = false },
+        onDownload: (backendId: number, songId: string, title: string, artist: string, coverUrl: string) => {
+          DownloadService.startDownload(backendId, songId, title, artist, coverUrl)
+          promptAction.showToast({ message: '开始下载' })
+        },
+        onToggleFavorite: (backendId: number) => {
+          promptAction.showToast({ message: '收藏功能请在收藏页操作' })
+        }
       })
     }
     .width('100%')

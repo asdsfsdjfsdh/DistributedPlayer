@@ -48,6 +48,7 @@ export struct ProfileTab {
   onCategoryChange: (index: number) => void = () => {}
   onButtonClick: (index: number) => void = () => {}
   onNavigateToPlaylist: (id: number) => void = () => {}
+  onNavigateLocal: () => void = () => {}
   onNavigateFollowing: () => void = () => {}
   onNavigateFollowers: () => void = () => {}
   onNavigateLevel: () => void = () => {}

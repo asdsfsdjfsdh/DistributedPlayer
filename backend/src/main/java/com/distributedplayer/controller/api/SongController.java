@@ -149,4 +149,38 @@ public class SongController {
             response.getOutputStream().flush();
         }
     }
+
+    @Operation(summary = "下载音频文件（完整下载，带文件名响应头）")
+    @GetMapping("/{id}/download")
+    public void download(@PathVariable Long id, HttpServletResponse response) throws IOException {
+        File audioFile = songService.getAudioFile(id);
+        if (audioFile == null) {
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+
+        Song song = songService.getById(id);
+        String filename = (song != null && song.getTitle() != null)
+                ? song.getTitle() + audioFile.getName().substring(audioFile.getName().lastIndexOf('.'))
+                : audioFile.getName();
+
+        String encodedFilename = java.net.URLEncoder.encode(filename, "UTF-8")
+                .replaceAll("\\+", "%20");
+
+        String contentType = "audio/ogg";
+        if (audioFile.getName().endsWith(".mp3")) {
+            contentType = "audio/mpeg";
+        } else if (audioFile.getName().endsWith(".wav")) {
+            contentType = "audio/wav";
+        }
+
+        response.setContentType(contentType);
+        response.setContentLengthLong(audioFile.length());
+        response.setHeader("Content-Disposition",
+                "attachment; filename=\"" + encodedFilename + "\"; filename*=UTF-8''" + encodedFilename);
+        response.setHeader("Accept-Ranges", "bytes");
+
+        Files.copy(audioFile.toPath(), response.getOutputStream());
+        response.getOutputStream().flush();
+    }
 }

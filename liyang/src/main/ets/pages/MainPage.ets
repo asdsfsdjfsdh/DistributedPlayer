@@ -33,9 +33,11 @@ import { CommentPage } from '../pages/CommentPage'
 import { DrawerPanel } from '../components/DrawerPanel'
 import { PlaylistDrawer } from '../components/PlaylistDrawer'
 import { PlaylistManageDrawer } from '../components/PlaylistManageDrawer'
+import { LocalMusicPage } from '../pages/LocalMusicPage'
 import { NetworkService, RecommendSongApiData, UserProfileApiData, HistoryRecordData } from '../service/NetworkService'
 import { AppConfig } from '../common/AppConfig'
 import { AudioService } from '../service/AudioService'
+import { DownloadService } from '../service/DownloadService'
 
 const DOMAIN = 0x0004
 
@@ -75,6 +77,7 @@ export struct MainPage {
   private navPathStack: NavPathStack = new NavPathStack()
 
   aboutToAppear(): void {
+    DownloadService.init(getContext(this))
     this.featureCards = HomeData.getFeatureCards()
     this.loadRecommendSongs()
     this.loadFeatureCardCovers()
@@ -279,6 +282,11 @@ export struct MainPage {
         })
       }
       .hideTitleBar(true)
+    } else if (name === 'LocalMusicPage') {
+      NavDestination() {
+        LocalMusicPage({ pathStack: this.navPathStack })
+      }
+      .hideTitleBar(true)
     }
   }
 
@@ -443,12 +451,17 @@ export struct MainPage {
           this.navPathStack.pushPathByName('HistoryPage', '')
           return
         }
+        if (index === 1) {
+          this.navPathStack.pushPathByName('LocalMusicPage', '')
+          return
+        }
         promptAction.showToast({ message: this.profileButtons[index].label + '（即将上线）' })
       },
       onNavigateToPlaylist: (id: number) => {
         const param: Record<string, number> = { 'playlistId': id }
         this.navPathStack.pushPathByName('PlaylistPage', param)
       },
+      onNavigateLocal: () => { this.navPathStack.pushPathByName('LocalMusicPage', '') },
       onNavigateFollowing: () => { this.navPathStack.pushPathByName('FollowingPage', '') },
       onNavigateFollowers: () => { this.navPathStack.pushPathByName('FollowersPage', '') },
       onNavigateLevel: () => { this.navPathStack.pushPathByName('LevelPage', '') }

@@ -7,6 +7,8 @@ import { PlaylistSongItem } from '../components/PlaylistSongItem'
 import { MiniPlayerBar } from '../components/MiniPlayerBar'
 import { SongCollectionHeader } from '../components/SongCollectionHeader'
 import { PlaylistDrawer } from '../components/PlaylistDrawer'
+import { SongActionSheet, SongActionInfo } from '../components/SongActionSheet'
+import { DownloadService } from '../service/DownloadService'
 import { NetworkService, HistoryRecordData } from '../service/NetworkService'
 import { AudioService } from '../service/AudioService'
 import { AppConfig } from '../common/AppConfig'
@@ -32,6 +34,10 @@ export struct HistoryPage {
   @State playlistCoverUrl: string = ''
   @State totalCount: number = 0
   @State playlistDrawerVisible: boolean = false
+  @State songActionSheetVisible: boolean = false
+  @State selectedSong: SongActionInfo = {
+    backendId: 0, title: '', artist: '', coverUrl: '', isFavorited: false, songId: ''
+  }
 
   aboutToAppear(): void {
     this.loadPage(1)
@@ -157,6 +163,17 @@ export struct HistoryPage {
                   coverColor: this.getCoverColor(index),
                   onPlay: () => {
                     this.playSong(index)
+                  },
+                  onMoreClick: () => {
+                    this.selectedSong = {
+                      backendId: rec.song.id,
+                      title: rec.song.title,
+                      artist: rec.song.artist || '未知',
+                      coverUrl: rec.song.coverUrl || '',
+                      isFavorited: false,
+                      songId: `online_${rec.song.id}`
+                    }
+                    this.songActionSheetVisible = true
                   }
                 })
               }, (rec: HistoryRecordData, index: number) => `${rec.id}-${index}`)
@@ -233,6 +250,19 @@ export struct HistoryPage {
       PlaylistDrawer({
         visible: this.playlistDrawerVisible,
         onClose: () => { this.playlistDrawerVisible = false }
+      })
+
+      SongActionSheet({
+        visible: this.songActionSheetVisible,
+        songInfo: this.selectedSong,
+        onClose: () => { this.songActionSheetVisible = false },
+        onDownload: (backendId: number, songId: string, title: string, artist: string, coverUrl: string) => {
+          DownloadService.startDownload(backendId, songId, title, artist, coverUrl)
+          promptAction.showToast({ message: '开始下载' })
+        },
+        onToggleFavorite: (backendId: number) => {
+          promptAction.showToast({ message: '收藏功能请在收藏页操作' })
+        }
       })
     }
     .width('100%')

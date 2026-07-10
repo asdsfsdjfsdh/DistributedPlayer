@@ -65,47 +65,47 @@ export struct UserProfileHeader {
             .fontWeight(FontWeight.Bold)
             .fontColor('#FFFFFF')
 
-          Row() {
-            Column()
-              .width(10).height(10).borderRadius(5)
-              .backgroundColor('#D4B896')
+          // Row() {
+          //   Column()
+          //     .width(10).height(10).borderRadius(5)
+          //     .backgroundColor('#D4B896')
+          //
+          //   Column()
+          //     .width(4).height(4).borderRadius(2)
+          //     .backgroundColor('#2A1F18')
+          //     .position({ x: 3, y: 3 })
+          // }
+          // .width(12).height(12)
+          // .margin({ left: 6 })
 
-            Column()
-              .width(4).height(4).borderRadius(2)
-              .backgroundColor('#2A1F18')
-              .position({ x: 3, y: 3 })
-          }
-          .width(12).height(12)
-          .margin({ left: 6 })
-
-          Text(this.profile.vipBadge)
-            .fontSize(10)
-            .fontColor('#D4B896')
-            .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-            .borderRadius(4)
-            .backgroundColor('#2A1F18')
-            .margin({ left: 4 })
+          // Text(this.profile.vipBadge)
+          //   .fontSize(10)
+          //   .fontColor('#D4B896')
+          //   .padding({ left: 5, right: 5, top: 2, bottom: 2 })
+          //   .borderRadius(4)
+          //   .backgroundColor('#2A1F18')
+          //   .margin({ left: 4 })
         }
         .margin({ bottom: 6 })
 
         // 徽章图标 + 枚数
-        Row() {
-          Column()
-            .width(5).height(8).borderRadius(1)
-            .backgroundColor('#B3B3B3')
-            .margin({ right: 2 })
-
-          Column()
-            .width(9).height(12)
-            .border({ width: 1.5, color: '#B3B3B3' })
-            .borderRadius({ topLeft: 4, topRight: 4, bottomLeft: 1, bottomRight: 1 })
-
-          Text(this.profile.badgeCount.toString() + '枚徽章')
-            .fontSize(11)
-            .fontColor('#B3B3B3')
-            .margin({ left: 4 })
-        }
-        .margin({ bottom: 16 })
+        // Row() {
+        //   Column()
+        //     .width(5).height(8).borderRadius(1)
+        //     .backgroundColor('#B3B3B3')
+        //     .margin({ right: 2 })
+        //
+        //   Column()
+        //     .width(9).height(12)
+        //     .border({ width: 1.5, color: '#B3B3B3' })
+        //     .borderRadius({ topLeft: 4, topRight: 4, bottomLeft: 1, bottomRight: 1 })
+        //
+        //   Text(this.profile.badgeCount.toString() + '枚徽章')
+        //     .fontSize(11)
+        //     .fontColor('#B3B3B3')
+        //     .margin({ left: 4 })
+        // }
+        // .margin({ bottom: 16 })
 
         // ===== 单行四组统计（可点击导航）=====
         Row() {

@@ -50,9 +50,6 @@ export struct DrawerPanel {
     {
       items: [
         { icon: $rawfile('icon_music.svg'), label: '我的消息', badge: '99+' },
-        { icon: $rawfile('icon_music.svg'), label: '我的云贝', subtext: '已拥有云贝' },
-        { icon: $rawfile('icon_music.svg'), label: '装扮中心', subtext: '我的主题' },
-        { icon: $rawfile('icon_music.svg'), label: '创作者中心' },
       ]
     },
     {
@@ -64,10 +61,6 @@ export struct DrawerPanel {
     },
     {
       items: [
-        { icon: $rawfile('icon_music.svg'), label: '商城' },
-        { icon: $rawfile('icon_music.svg'), label: '云村有票' },
-        { icon: $rawfile('icon_music.svg'), label: '云推歌' },
-        { icon: $rawfile('icon_music.svg'), label: '我的客服' },
         { icon: $rawfile('icon_trash.svg'), label: '清理缓存', subtext: '' },
       ]
     }
@@ -200,8 +193,8 @@ export struct DrawerPanel {
       Scroll() {
         Column() {
           this.buildUserBar()
-          this.buildVipCard()
-          this.buildPromoBanner()
+          // this.buildVipCard()
+          // this.buildPromoBanner()
           this.buildFunctionList()
         }
       }
@@ -252,83 +245,83 @@ export struct DrawerPanel {
     .onClick(() => { this.onNavigateToProfile() })
   }
 
-  @Builder
-  buildVipCard() {
-    Column() {
-      Row() {
-        Column() {
-          Row() {
-            Text('黑胶VIP·伍')
-              .fontSize(18).fontWeight(FontWeight.Bold).fontColor('#FFFFFF')
-            Image($rawfile('icon_search.svg'))
-              .width(12).height(12).fillColor('#FFFFFF').margin({ left: 4 })
-          }
-          .margin({ bottom: 4 })
-          Text('尊享超20项黑胶VIP特权')
-            .fontSize(12).fontColor('#B3B3B3')
-        }
-        .alignItems(HorizontalAlign.Start)
-        Blank()
-        Button('会员中心')
-          .fontSize(14).fontColor('#3D2E1A')
-          .backgroundColor('#FFFFFF')
-          .borderRadius(16).height(32)
-          .padding({ left: 16, right: 16 })
-      }
-      .width('100%')
-      .margin({ bottom: 8 })
+  // @Builder
+  // buildVipCard() {
+  //   Column() {
+  //     Row() {
+  //       Column() {
+  //         Row() {
+  //           Text('黑胶VIP·伍')
+  //             .fontSize(18).fontWeight(FontWeight.Bold).fontColor('#FFFFFF')
+  //           Image($rawfile('icon_search.svg'))
+  //             .width(12).height(12).fillColor('#FFFFFF').margin({ left: 4 })
+  //         }
+  //         .margin({ bottom: 4 })
+  //         Text('尊享超20项黑胶VIP特权')
+  //           .fontSize(12).fontColor('#B3B3B3')
+  //       }
+  //       .alignItems(HorizontalAlign.Start)
+  //       Blank()
+  //       Button('会员中心')
+  //         .fontSize(14).fontColor('#3D2E1A')
+  //         .backgroundColor('#FFFFFF')
+  //         .borderRadius(16).height(32)
+  //         .padding({ left: 16, right: 16 })
+  //     }
+  //     .width('100%')
+  //     .margin({ bottom: 8 })
+  //
+  //     Row() {
+  //       Text('学生特惠SVIP 8元/月')
+  //         .fontSize(13).fontColor('#C4A88C')
+  //       Blank()
+  //       Row() {
+  //         Text('立享优惠')
+  //           .fontSize(13).fontColor('#C4A88C')
+  //         Image($rawfile('icon_search.svg'))
+  //           .width(10).height(10).fillColor('#C4A88C').margin({ left: 2 })
+  //       }
+  //     }
+  //     .width('100%')
+  //   }
+  //   .width('100%')
+  //   .padding({ top: 16, bottom: 16, left: 16, right: 16 })
+  //   .borderRadius(16)
+  //   .linearGradient({
+  //     angle: 135,
+  //     colors: [['#5C2A1E', 0.0], ['#3A1A12', 0.6], ['#2E1A0E', 1.0]]
+  //   })
+  //   .margin({ left: 16, right: 16, top: 12 })
+  // }
 
-      Row() {
-        Text('学生特惠SVIP 8元/月')
-          .fontSize(13).fontColor('#C4A88C')
-        Blank()
-        Row() {
-          Text('立享优惠')
-            .fontSize(13).fontColor('#C4A88C')
-          Image($rawfile('icon_search.svg'))
-            .width(10).height(10).fillColor('#C4A88C').margin({ left: 2 })
-        }
-      }
-      .width('100%')
-    }
-    .width('100%')
-    .padding({ top: 16, bottom: 16, left: 16, right: 16 })
-    .borderRadius(16)
-    .linearGradient({
-      angle: 135,
-      colors: [['#5C2A1E', 0.0], ['#3A1A12', 0.6], ['#2E1A0E', 1.0]]
-    })
-    .margin({ left: 16, right: 16, top: 12 })
-  }
-
-  @Builder
-  buildPromoBanner() {
-    Column() {
-      Row() {
-        Image($rawfile('icon_music.svg'))
-          .width(24).height(24).fillColor('#5C2A1E')
-        Text('限时！最高送108天SVIP')
-          .fontSize(15).fontWeight(FontWeight.Bold).fontColor('#5C2A1E')
-          .margin({ left: 8 })
-        Blank()
-        Row() {
-          Text('立抢').fontSize(14).fontColor('#5C2A1E')
-          Image($rawfile('icon_search.svg'))
-            .width(10).height(10).fillColor('#5C2A1E').margin({ left: 2 })
-        }
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16 })
-      .alignItems(VerticalAlign.Center)
-    }
-    .width('100%').height(50).borderRadius(12)
-    .linearGradient({
-      angle: 180,
-      colors: [['#F5D5B8', 0.0], ['#E8C4A0', 1.0]]
-    })
-    .justifyContent(FlexAlign.Center)
-    .margin({ left: 16, right: 16, top: 0 })
-  }
+  // @Builder
+  // buildPromoBanner() {
+  //   Column() {
+  //     Row() {
+  //       Image($rawfile('icon_music.svg'))
+  //         .width(24).height(24).fillColor('#5C2A1E')
+  //       Text('限时！最高送108天SVIP')
+  //         .fontSize(15).fontWeight(FontWeight.Bold).fontColor('#5C2A1E')
+  //         .margin({ left: 8 })
+  //       Blank()
+  //       Row() {
+  //         Text('立抢').fontSize(14).fontColor('#5C2A1E')
+  //         Image($rawfile('icon_search.svg'))
+  //           .width(10).height(10).fillColor('#5C2A1E').margin({ left: 2 })
+  //       }
+  //     }
+  //     .width('100%')
+  //     .padding({ left: 16, right: 16 })
+  //     .alignItems(VerticalAlign.Center)
+  //   }
+  //   .width('100%').height(50).borderRadius(12)
+  //   .linearGradient({
+  //     angle: 180,
+  //     colors: [['#F5D5B8', 0.0], ['#E8C4A0', 1.0]]
+  //   })
+  //   .justifyContent(FlexAlign.Center)
+  //   .margin({ left: 16, right: 16, top: 0 })
+  // }
 
   @Builder
   buildFunctionList() {
