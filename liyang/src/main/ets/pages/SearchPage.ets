@@ -162,6 +162,8 @@ export struct SearchPage {
         const resp = await NetworkService.unfollowUser(uid)
         if (resp && resp.code === 200) {
           this.followedUserIds = this.followedUserIds.filter((id: number) => id !== uid)
+          const trigger = (AppStorage.get<number>('profileRefreshTrigger') ?? 0) + 1
+          AppStorage.setOrCreate('profileRefreshTrigger', trigger)
           promptAction.showToast({ message: '已取消关注' })
         } else {
           promptAction.showToast({ message: (resp && resp.message) ? resp.message : '操作失败' })
@@ -170,6 +172,8 @@ export struct SearchPage {
         const resp = await NetworkService.followUser(uid)
         if (resp && resp.code === 200) {
           this.followedUserIds = this.followedUserIds.concat([uid])
+          const trigger = (AppStorage.get<number>('profileRefreshTrigger') ?? 0) + 1
+          AppStorage.setOrCreate('profileRefreshTrigger', trigger)
           promptAction.showToast({ message: '已关注' })
         } else {
           promptAction.showToast({ message: (resp && resp.message) ? resp.message : '操作失败' })

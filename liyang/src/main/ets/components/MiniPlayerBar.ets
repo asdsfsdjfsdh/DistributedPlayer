@@ -6,8 +6,11 @@
 import { AudioService, AudioState } from '../service/AudioService'
 import { AuthService } from '../service/AuthService'
 import { DatabaseService } from '../service/DatabaseService'
+import { PlaybackStateService } from '../service/PlaybackStateService'
+import { PlaybackSession } from '../model/PlaybackSession'
 import { CachedImage } from './CachedImage'
 import { hilog } from '@kit.PerformanceAnalysisKit'
+import { promptAction } from '@kit.ArkUI'
 
 const DOMAIN = 0x0006
 const TAG = 'MiniPlayerBar'
@@ -28,6 +31,9 @@ export struct MiniPlayerBar {
   @State currentTime: number = 0
   @State duration: number = 0
   @State discRotation: number = 0
+  /** 远端设备播放会话 */
+  @State remoteSession: PlaybackSession | null = null
+  @State remoteLoading: boolean = false
   onBarClick: () => void = () => {}
   onOpenPlaylist: () => void = () => {}
 
@@ -46,6 +52,7 @@ export struct MiniPlayerBar {
     AudioService.addStateListener(this.stateHandler)
     AudioService.addProgressListener(this.progressHandler)
     this.loadLastPlayHistory()
+    this.checkRemoteSession()
 
     const currentState = AudioService.getState()
     if (currentState !== AudioState.IDLE) {
@@ -146,6 +153,32 @@ export struct MiniPlayerBar {
     }
   }
 
+  private async checkRemoteSession(): Promise<void> {
+    try {
+      const session = await PlaybackStateService.fetchRemoteState()
+      this.remoteSession = session
+    } catch (_) {
+      this.remoteSession = null
+    }
+  }
+
+  private async onSyncRemotePlayback(): Promise<void> {
+    if (this.remoteSession === null || this.remoteLoading) return
+    this.remoteLoading = true
+    try {
+      const applied = await PlaybackStateService.applyRemoteState(this.remoteSession)
+      if (applied) {
+        promptAction.showToast({ message: '已接续播放', duration: 2000 })
+      } else {
+        promptAction.showToast({ message: '接续失败，请检查网络', duration: 2000 })
+      }
+    } catch (_) {
+      promptAction.showToast({ message: '接续失败', duration: 2000 })
+    } finally {
+      this.remoteLoading = false
+    }
+  }
+
   private togglePlay(): void {
     const state = AudioService.getState()
     if (state === AudioState.LOADING) return
@@ -187,16 +220,22 @@ export struct MiniPlayerBar {
           .rotate({ angle: this.barState === PlayerBarState.PLAYING ? this.discRotation : 0 })
 
           Text(this.barState === PlayerBarState.EMPTY
-            ? '暂无歌曲'
+            ? (this.remoteSession !== null
+              ? `从 ${this.remoteSession.deviceName || '其它设备'} 接续播放`
+              : '暂无歌曲')
             : this.songName + (this.artistName.length > 0 ? ' - ' + this.artistName : ''))
             .fontSize(14)
-            .fontColor(this.barState === PlayerBarState.EMPTY ? '#999999' : '#FFFFFF')
+            .fontColor(this.barState === PlayerBarState.EMPTY
+              ? (this.remoteSession !== null ? '#C0A87C' : '#999999')
+              : '#FFFFFF')
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
             .margin({ left: 10 })
             .onClick(() => {
-              if (this.barState !== PlayerBarState.EMPTY) {
+              if (this.barState === PlayerBarState.EMPTY && this.remoteSession !== null) {
+                this.onSyncRemotePlayback()
+              } else if (this.barState !== PlayerBarState.EMPTY) {
                 this.onBarClick()
               }
             })

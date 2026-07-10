@@ -139,9 +139,9 @@ liyang/src/main/ets/
 
 ### 第四阶段：鸿蒙特色 P2
 - [x] 后台播放（AVSession / 通知栏常驻控制）
-- [ ] 分布式流转（设备发现 + continuationManager）
+- [x] 分布式流转（跨设备播放状态同步：Backend relay + 主动拉取）
 - [ ] 服务卡片（FormExtensionAbility）
-- [ ] 倍速播放控制
+- [x] 倍速播放控制
 
 ---
 

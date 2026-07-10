@@ -180,6 +180,13 @@ backend/
 | GET | `/api/history` | 播放历史列表 |
 | POST | `/api/history` | 记录播放 |
 
+### 播放状态同步 `/api/playback`
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| PUT | `/api/playback/state` | 上报当前设备播放状态 |
+| GET | `/api/playback/state` | 查询同账号其他设备播放状态 |
+
 ### 统一响应格式
 
 ```json

@@ -57,6 +57,8 @@ export struct FollowersPage {
           this.users = list
         }
       }
+      const trigger = (AppStorage.get<number>('profileRefreshTrigger') ?? 0) + 1
+      AppStorage.setOrCreate('profileRefreshTrigger', trigger)
     } catch (e) {
       promptAction.showToast({ message: '操作失败' })
     }

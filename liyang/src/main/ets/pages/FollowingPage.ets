@@ -45,6 +45,8 @@ export struct FollowingPage {
         const list = this.users.concat([])
         list.splice(idx, 1)
         this.users = list
+        const trigger = (AppStorage.get<number>('profileRefreshTrigger') ?? 0) + 1
+        AppStorage.setOrCreate('profileRefreshTrigger', trigger)
         promptAction.showToast({ message: '已取消关注' })
       }
     } catch (e) {

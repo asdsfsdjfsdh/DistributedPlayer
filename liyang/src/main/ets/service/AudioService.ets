@@ -7,6 +7,9 @@ import { CacheService } from './CacheService'
 import { AudioCacheService } from './AudioCacheService'
 import { NetworkService } from './NetworkService'
 import { MediaSessionService, MediaControlCommand } from './MediaSessionService'
+import { PlaybackStateService } from './PlaybackStateService'
+import { PlaybackSnapshot } from '../model/PlaybackSession'
+import { deviceInfo } from '@kit.BasicServicesKit'
 
 const DOMAIN = 0x000A
 const TAG = 'AudioService'
@@ -108,6 +111,61 @@ export class AudioService {
     }
   }
 
+  /** 生成当前播放状态快照，供跨设备同步使用 */
+  static getPlaybackSnapshot(): PlaybackSnapshot | null {
+    const cur = AudioService.getCurrentSong()
+    if (cur === null) {
+      // 无歌曲时仍然上报 IDLE 状态以清除远端记录
+      return {
+        songId: 0,
+        playlistJson: '[]',
+        currentIndex: 0,
+        position: 0,
+        playState: 'IDLE',
+        deviceName: AudioService.getDeviceName()
+      }
+    }
+
+    // 仅在线歌曲参与同步
+    const prefix = 'online_'
+    if (!cur.id.startsWith(prefix)) return null
+
+    const backendSongId = parseInt(cur.id.substring(prefix.length))
+    if (isNaN(backendSongId) || backendSongId <= 0) return null
+
+    const playlistIds: number[] = []
+    for (const s of AudioService.playlist) {
+      if (s.id.startsWith(prefix)) {
+        const bid = parseInt(s.id.substring(prefix.length))
+        if (!isNaN(bid) && bid > 0) playlistIds.push(bid)
+      }
+    }
+
+    let playStateStr = 'IDLE'
+    switch (AudioService.audioState) {
+      case AudioState.PLAYING: playStateStr = 'PLAYING'; break
+      case AudioState.PAUSED: case AudioState.READY: playStateStr = 'PAUSED'; break
+      default: playStateStr = 'IDLE'; break
+    }
+
+    return {
+      songId: backendSongId,
+      playlistJson: JSON.stringify(playlistIds),
+      currentIndex: AudioService.currentIndex,
+      position: AudioService.currentTime,
+      playState: playStateStr,
+      deviceName: AudioService.getDeviceName()
+    }
+  }
+
+  private static getDeviceName(): string {
+    try {
+      const model = deviceInfo.productModel
+      if (typeof model === 'string' && model.length > 0) return model
+    } catch (_) {}
+    return 'HarmonyOS Device'
+  }
+
   static getCurrentSong(): Song | null {
     if (AudioService.currentIndex >= 0 && AudioService.currentIndex < AudioService.playlist.length) {
       return AudioService.playlist[AudioService.currentIndex]
@@ -128,6 +186,7 @@ export class AudioService {
         case MediaControlCommand.SEEK: if (seekPos !== undefined) AudioService.seekTo(seekPos); break
       }
     })
+    PlaybackStateService.init()
   }
 
   // ==================== Playback Control ====================

@@ -222,6 +222,10 @@ export struct CommentPage {
     AudioService.playSong(song)
   }
 
+  private getPlayLabel(): string {
+    return this.targetType === 0 ? '播放全部' : '播放'
+  }
+
   build() {
     Column() {
       // ===== 顶部导航栏 =====
@@ -240,52 +244,46 @@ export struct CommentPage {
       .alignItems(VerticalAlign.Center)
       .backgroundColor('#121212')
 
-      if (this.loading) {
+      Scroll() {
         Column() {
-          Text('加载中...').fontSize(14).fontColor('#666666')
-        }
-        .width('100%').layoutWeight(1)
-        .justifyContent(FlexAlign.Center).alignItems(HorizontalAlign.Center)
-      } else {
-        Scroll() {
-          Column() {
-            // ===== 目标信息头部 =====
-            this.buildTargetHeader()
+          // ===== 目标信息头部 =====
+          this.buildTargetHeader()
 
-            // ===== 播放操作栏 =====
-            Row() {
-              Button() {
-                Image($rawfile('icon_play.svg'))
-                  .width(16).height(16).fillColor('#FFFFFF')
-              }
-              .width(44).height(44).borderRadius(22)
-              .backgroundColor('#EC4141')
-              .margin({ right: 12 })
-              .onClick(() => { this.playTarget() })
-
-              Column() {
-                Text('播放全部')
-                  .fontSize(16).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
-                  .margin({ bottom: 2 })
-                Text(`${this.total}条评论`)
-                  .fontSize(12).fontColor('#888888')
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
-
-              Image($rawfile('icon_download_bar.svg'))
-                .width(20).height(20).fillColor('#FFFFFF').margin({ right: 14 })
-              Image($rawfile('icon_sort.svg'))
-                .width(20).height(20).fillColor('#FFFFFF')
+          // ===== 播放操作栏 =====
+          Row() {
+            Button() {
+              Image($rawfile('icon_play.svg'))
+                .width(16).height(16).fillColor('#FFFFFF')
             }
-            .width('100%')
-            .height(52)
-            .padding({ left: 16, right: 16 })
-            .alignItems(VerticalAlign.Center)
-            .backgroundColor('rgba(18,18,18,0.5)')
+            .width(44).height(44).borderRadius(22)
+            .backgroundColor('#EC4141')
+            .margin({ right: 12 })
+            .onClick(() => { this.playTarget() })
 
-            Divider().color('#222222').strokeWidth(0.5)
+            Column() {
+              Text(this.getPlayLabel())
+                .fontSize(16).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
+                .margin({ bottom: 2 })
+              Text(`${this.total}条评论`)
+                .fontSize(12).fontColor('#888888')
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+          }
+          .width('100%')
+          .height(52)
+          .padding({ left: 16, right: 16 })
+          .alignItems(VerticalAlign.Center)
+          .backgroundColor('rgba(18,18,18,0.5)')
 
+          Divider().color('#222222').strokeWidth(0.5)
+
+          if (this.loading) {
+            Column() {
+              Text('加载中...').fontSize(14).fontColor('#666666').margin({ top: 60 })
+            }
+            .width('100%').alignItems(HorizontalAlign.Center)
+          } else {
             // ===== 精彩评论 =====
             if (this.comments.length > 0) {
               Row() {
@@ -335,13 +333,13 @@ export struct CommentPage {
 
             Blank(16)
           }
-          .width('100%')
         }
-        .scrollable(ScrollDirection.Vertical)
-        .scrollBar(BarState.Off)
-        .layoutWeight(1)
         .width('100%')
       }
+      .scrollable(ScrollDirection.Vertical)
+      .scrollBar(BarState.Off)
+      .layoutWeight(1)
+      .width('100%')
 
       // ===== 底部输入栏 =====
       Row() {

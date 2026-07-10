@@ -68,6 +68,7 @@ export struct MainPage {
   private readonly recommendGroupHeight: number = 220
 
   @State profileData: UserProfileData = HomeData.getProfileData()
+  @StorageLink('profileRefreshTrigger') @Watch('onProfileRefresh') profileRefreshTrigger: number = 0
   private profileButtons: FunctionButtonData[] = HomeData.getFunctionButtons()
   @State profileContentTab: number = 0
   @State playlistCategoryIndex: number = 1
@@ -77,10 +78,15 @@ export struct MainPage {
   private navPathStack: NavPathStack = new NavPathStack()
 
   aboutToAppear(): void {
+    AppStorage.setOrCreate('profileRefreshTrigger', 0)
     DownloadService.init(getContext(this))
     this.featureCards = HomeData.getFeatureCards()
     this.loadRecommendSongs()
     this.loadFeatureCardCovers()
+    this.loadProfile()
+  }
+
+  onProfileRefresh(): void {
     this.loadProfile()
   }
 
@@ -169,7 +175,12 @@ export struct MainPage {
           .layoutWeight(1)
           .barHeight(0)
           .scrollable(false)
-          .onChange((index: number) => { this.currentTab = index })
+          .onChange((index: number) => {
+            this.currentTab = index
+            if (index === 3) {
+              this.loadProfile()
+            }
+          })
 
           Divider().color('#333333').strokeWidth(0.5)
 
