@@ -1,26 +1,15 @@
 import { AudioService, AudioState } from './AudioService'
 import { NetworkService } from './NetworkService'
-import { PlaybackSession } from '../model/PlaybackSession'
+import { PlaybackSession, PlaybackSessionData } from '../model/PlaybackSession'
 import { DatabaseService } from './DatabaseService'
 import { Song } from '../model/Song'
 import { hilog } from '@kit.PerformanceAnalysisKit'
-import { AppStorage } from '@kit.ArkUI'
 
 const DOMAIN = 0x0014
 const TAG = 'PlaybackStateService'
 const REPORT_INTERVAL_MS = 15000
 const POLL_INTERVAL_MS = 10000
 const MAX_REPORT_FAILURES = 5
-
-interface PlaybackStateResp {
-  songId: number
-  playlistJson: string
-  currentIndex: number
-  position: number
-  playState: string
-  deviceName: string
-  updatedAt: string
-}
 
 interface SongDetailResp {
   id: number
@@ -174,7 +163,7 @@ export class PlaybackStateService {
   static async fetchRemoteState(): Promise<PlaybackSession | null> {
     if (NetworkService.getToken().length === 0) return null
     try {
-      const resp = await NetworkService.get<PlaybackStateResp>('/api/playback/state')
+      const resp = await NetworkService.get<PlaybackSessionData>('/api/playback/state')
       if (resp.code === 200 && resp.data) {
         return PlaybackSession.fromResponse(resp.data)
       }
