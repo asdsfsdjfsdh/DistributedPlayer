@@ -1,7 +1,6 @@
 import { AudioService, AudioState } from './AudioService'
 import { NetworkService } from './NetworkService'
-import { PlaybackSession, PlaybackSnapshot } from '../model/PlaybackSession'
-import { AuthService } from './AuthService'
+import { PlaybackSession } from '../model/PlaybackSession'
 import { DatabaseService } from './DatabaseService'
 import { Song } from '../model/Song'
 import { hilog } from '@kit.PerformanceAnalysisKit'
@@ -9,12 +8,34 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 const DOMAIN = 0x0014
 const TAG = 'PlaybackStateService'
 const REPORT_INTERVAL_MS = 15000
+const MAX_REPORT_FAILURES = 5
+
+interface PlaybackStateResp {
+  songId: number
+  playlistJson: string
+  currentIndex: number
+  position: number
+  playState: string
+  deviceName: string
+  updatedAt: string
+}
+
+interface SongDetailResp {
+  id: number
+  title: string
+  artist: string
+  album: string
+  duration: number
+  coverUrl: string
+  playUrl: string
+}
 
 export class PlaybackStateService {
   private static reportTimer: number = -1
+  private static seekTimer: number = -1
   private static stateHandler: ((state: AudioState) => void) | null = null
-  private static progressHandler: ((t: number, d: number) => void) | null = null
   private static initialized: boolean = false
+  private static consecutiveFailures: number = 0
 
   static init(): void {
     if (PlaybackStateService.initialized) return
@@ -25,11 +46,6 @@ export class PlaybackStateService {
     }
     AudioService.addStateListener(PlaybackStateService.stateHandler)
 
-    PlaybackStateService.progressHandler = (_t: number, _d: number) => {
-      // progress 上报由定时器驱动, 此处仅占位
-    }
-    AudioService.addProgressListener(PlaybackStateService.progressHandler)
-
     hilog.info(DOMAIN, TAG, 'PlaybackStateService initialized')
   }
 
@@ -38,11 +54,8 @@ export class PlaybackStateService {
       AudioService.removeStateListener(PlaybackStateService.stateHandler)
       PlaybackStateService.stateHandler = null
     }
-    if (PlaybackStateService.progressHandler) {
-      AudioService.removeProgressListener(PlaybackStateService.progressHandler)
-      PlaybackStateService.progressHandler = null
-    }
     PlaybackStateService.stopReportTimer()
+    PlaybackStateService.cancelSeekTimer()
     PlaybackStateService.initialized = false
   }
 
@@ -80,6 +93,13 @@ export class PlaybackStateService {
     }
   }
 
+  private static cancelSeekTimer(): void {
+    if (PlaybackStateService.seekTimer !== -1) {
+      clearTimeout(PlaybackStateService.seekTimer)
+      PlaybackStateService.seekTimer = -1
+    }
+  }
+
   static async reportNow(): Promise<void> {
     if (NetworkService.getToken().length === 0) return
     const snap = AudioService.getPlaybackSnapshot()
@@ -94,33 +114,38 @@ export class PlaybackStateService {
         'playState': snap.playState,
         'deviceName': snap.deviceName
       })
-    } catch (_) {
-      // 静默失败，不影响播放
+      PlaybackStateService.consecutiveFailures = 0
+    } catch (err) {
+      PlaybackStateService.consecutiveFailures++
+      hilog.warn(DOMAIN, TAG, 'reportNow failed #%{public}d: %{public}s',
+        PlaybackStateService.consecutiveFailures, (err as Error).message)
+      if (PlaybackStateService.consecutiveFailures >= MAX_REPORT_FAILURES) {
+        PlaybackStateService.stopReportTimer()
+        hilog.warn(DOMAIN, TAG, 'Too many report failures, stopped timer')
+      }
     }
   }
 
   static async fetchRemoteState(): Promise<PlaybackSession | null> {
     if (NetworkService.getToken().length === 0) return null
     try {
-      const resp = await NetworkService.get<Record<string, Object>>('/api/playback/state')
+      const resp = await NetworkService.get<PlaybackStateResp>('/api/playback/state')
       if (resp.code === 200 && resp.data) {
         return PlaybackSession.fromResponse(resp.data)
       }
     } catch (_) {
-      // 静默失败
     }
     return null
   }
 
   /**
    * 应用远端播放状态到本地 AudioService
-   * @returns 成功应用返回 true，否则 false
+   * @returns 'ok' 表示成功，否则返回错误提示文本
    */
-  static async applyRemoteState(session: PlaybackSession): Promise<boolean> {
+  static async applyRemoteState(session: PlaybackSession): Promise<string> {
     const songIds = session.getPlaylistSongIds()
-    if (songIds.length === 0 && session.songId <= 0) return false
+    if (songIds.length === 0 && session.songId <= 0) return '无效的播放记录'
 
-    // 以当前歌曲为主构建歌单
     let playlistIds: number[] = []
     if (songIds.length > 0) {
       playlistIds = songIds
@@ -128,54 +153,79 @@ export class PlaybackStateService {
       playlistIds = [session.songId]
     }
 
-    // 从本地数据库查找缓存的歌曲
+    // 并发查询本地缓存
     const songs: Song[] = []
+    const uncachedIds: number[] = []
+
     for (const backendId of playlistIds) {
       const localId = `online_${backendId}`
-      const cached = await DatabaseService.getSongById(localId)
-      if (cached !== null) {
-        songs.push(cached)
-      } else {
-        // 本地没有缓存，尝试从后端获取歌曲详情来补充
+      try {
+        const cached = await DatabaseService.getSongById(localId)
+        if (cached !== null) {
+          songs.push(cached)
+        } else {
+          uncachedIds.push(backendId)
+        }
+      } catch (_) {
+        uncachedIds.push(backendId)
+      }
+    }
+
+    // 并发获取未缓存的歌曲详情
+    if (uncachedIds.length > 0) {
+      const results = await Promise.all(uncachedIds.map(async (backendId: number) => {
         try {
-          const resp = await NetworkService.get<Record<string, Object>>(`/api/songs/${backendId}`)
+          const resp = await NetworkService.get<SongDetailResp>(`/api/songs/${backendId}`)
           if (resp.code === 200 && resp.data) {
-            const s = Song.create({
+            const d = resp.data
+            return Song.create({
               id: `online_${backendId}`,
-              title: (resp.data['title'] as string) ?? '未知歌曲',
-              artist: (resp.data['artist'] as string) ?? '未知歌手',
-              album: (resp.data['album'] as string) ?? '',
-              duration: (resp.data['duration'] as number) ?? 0,
-              filePath: (resp.data['playUrl'] as string) ?? '',
-              coverUrl: (resp.data['coverUrl'] as string) ?? '',
+              title: d.title ?? '未知歌曲',
+              artist: d.artist ?? '未知歌手',
+              album: d.album ?? '',
+              duration: d.duration ?? 0,
+              filePath: d.playUrl ?? '',
+              coverUrl: d.coverUrl ?? '',
               source: 1,
               lyricsUrl: '',
               scanTime: 0,
               playCount: 0
             })
-            songs.push(s)
           }
         } catch (_) {
-          // 跳过无法加载的歌曲
         }
+        return null
+      }))
+      for (const s of results) {
+        if (s !== null) songs.push(s)
       }
     }
 
-    if (songs.length === 0) return false
+    if (songs.length === 0) return '无法加载远端歌曲'
 
-    // 播放中不强制同步，仅更新歌单
     const curState = AudioService.getState()
     if (curState === AudioState.PLAYING) {
-      return false
+      return '当前正在播放，请暂停后再接续'
     }
 
-    const targetIndex = Math.max(0, Math.min(session.currentIndex, songs.length - 1))
-    await AudioService.setPlaylist(songs, targetIndex)
-    // seek 到记录的位置
-    setTimeout(() => {
+    // 按原始歌单顺序排列
+    const songMap = new Map<string, Song>()
+    for (const s of songs) { songMap.set(s.id, s) }
+    const ordered: Song[] = []
+    for (const backendId of playlistIds) {
+      const s = songMap.get(`online_${backendId}`)
+      if (s !== undefined) ordered.push(s)
+    }
+
+    const targetIndex = Math.max(0, Math.min(session.currentIndex, ordered.length - 1))
+    await AudioService.setPlaylist(ordered, targetIndex)
+
+    PlaybackStateService.cancelSeekTimer()
+    PlaybackStateService.seekTimer = setTimeout(() => {
       AudioService.seekTo(session.position)
+      PlaybackStateService.seekTimer = -1
     }, 500)
 
-    return true
+    return 'ok'
   }
 }

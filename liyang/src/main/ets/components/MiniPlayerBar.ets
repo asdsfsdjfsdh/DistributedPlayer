@@ -166,11 +166,12 @@ export struct MiniPlayerBar {
     if (this.remoteSession === null || this.remoteLoading) return
     this.remoteLoading = true
     try {
-      const applied = await PlaybackStateService.applyRemoteState(this.remoteSession)
-      if (applied) {
+      const result = await PlaybackStateService.applyRemoteState(this.remoteSession)
+      if (result === 'ok') {
         promptAction.showToast({ message: '已接续播放', duration: 2000 })
+        this.remoteSession = null
       } else {
-        promptAction.showToast({ message: '接续失败，请检查网络', duration: 2000 })
+        promptAction.showToast({ message: result, duration: 2000 })
       }
     } catch (_) {
       promptAction.showToast({ message: '接续失败', duration: 2000 })

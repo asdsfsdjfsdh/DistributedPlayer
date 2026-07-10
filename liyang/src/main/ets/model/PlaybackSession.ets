@@ -17,15 +17,15 @@ export class PlaybackSession {
   deviceName: string = ''
   updatedAt: string = ''
 
-  static fromResponse(data: Record<string, Object>): PlaybackSession {
+  static fromResponse(data: PlaybackSessionData): PlaybackSession {
     const session = new PlaybackSession()
-    session.songId = (data['songId'] as number) ?? 0
-    session.playlistJson = (data['playlistJson'] as string) ?? '[]'
-    session.currentIndex = (data['currentIndex'] as number) ?? 0
-    session.position = (data['position'] as number) ?? 0
-    session.playState = (data['playState'] as string) ?? 'IDLE'
-    session.deviceName = (data['deviceName'] as string) ?? ''
-    session.updatedAt = (data['updatedAt'] as string) ?? ''
+    session.songId = data.songId ?? 0
+    session.playlistJson = data.playlistJson ?? '[]'
+    session.currentIndex = data.currentIndex ?? 0
+    session.position = data.position ?? 0
+    session.playState = data.playState ?? 'IDLE'
+    session.deviceName = data.deviceName ?? ''
+    session.updatedAt = data.updatedAt ?? ''
     return session
   }
 

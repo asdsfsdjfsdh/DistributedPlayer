@@ -30,49 +30,88 @@
 
 ```
 liyang/src/main/ets/
-  ├── common/
-  │   ├── AppConfig.ets              # 应用全局配置
-  │   └── HomeData.ets               # 首页/我的/Mock数据与工具类
-  ├── model/
-  │   ├── Song.ets / Playlist.ets / PlaylistSong.ets
-  │   ├── Favorite.ets / PlayHistory.ets / UserProfile.ets
-  ├── database/
-  │   └── DatabaseHelper.ets
-  ├── service/
-  │   ├── AudioService.ets           # AVPlayer 封装
-  │   ├── FileScanService.ets        # 本地音频扫描
-  │   ├── NetworkService.ets         # 在线API请求
-  │   ├── DatabaseService.ets        # 数据库CRUD
-  │   ├── AuthService.ets            # 认证服务
-  │   └── DistributedService.ets     # 分布式流转
-  ├── viewmodel/
-  │   └── PlayerViewModel.ets
-  ├── components/
-  │   ├── TabNavBar.ets              # 通用Tab导航栏 ☰ title 🔍 ⋯
-  │   ├── HomeTab.ets                # 首页 Tab（功能卡片 + 推荐区）
-  │   ├── ProfileTab.ets             # 我的 Tab（渐变头部 + 歌单列表）
-  │   ├── DrawerPanel.ets            # 侧边抽屉（用户/VIP/横幅/功能列表）
-  │   ├── FeatureCard.ets            # 首页功能卡片
-  │   ├── RecommendSongItem.ets      # 推荐歌曲行
-  │   ├── UserProfileHeader.ets      # 暖棕渐变个人信息头部
-  │   ├── PlaylistItem.ets           # 歌单条目行
-  │   ├── MiniPlayerBar.ets          # 底部迷你播放条
-  │   ├── BottomTabBar.ets           # 底部导航栏
-  │   ├── PlayControlBar.ets         # 播放控制栏
-  │   ├── LyricsView.ets             # 歌词同步展示
-  │   └── LoginDialog.ets            # 华为登录授权弹窗
-  ├── pages/
-  │   ├── Index.ets                  # 入口（认证 + MainPage）
-  │   ├── MainPage.ets               # 主页框架（Tabs + 抽屉 + 播放栏）
-  │   ├── PlayerPage.ets             # 播放页
-  │   ├── PlaylistPage.ets           # 歌单详情（TODO）
-  │   ├── FavoritesPage.ets          # 收藏（TODO）
-  │   ├── SearchPage.ets             # 搜索（TODO）
-  │   └── LocalMusicPage.ets         # 本地音乐（TODO）
-  ├── widget/
-  │   └── MusicCard.ets
-  ├── liyangability/
-  └── liyangbackupability/
+│
+├── common/                                     # 全局配置与公用数据
+│   ├── AppConfig.ets                           # 应用配置读取（API地址、超时、缓存参数），通过 bundleManager.getProfileByAbilitySync 同步加载
+│   └── HomeData.ets                            # 首页/我的页面数据结构定义 + Mock 数据 + 工具方法（chunkArray）
+│
+├── model/                                      # 数据模型层 — 数据库实体 + 本地状态模型
+│   ├── Song.ets                                # 歌曲模型（id/title/artist/album/duration/filePath/coverUrl/source/scanTime）
+│   ├── Playlist.ets                            # 歌单模型（id/name/coverUrl/userId/type）
+│   ├── PlaylistSong.ets                        # 歌单-歌曲关联模型
+│   ├── Favorite.ets                            # 收藏记录模型（userId/songId/favoriteTime）
+│   ├── PlayHistory.ets                         # 播放历史模型（userId/songId/playTime/progress）
+│   ├── UserProfile.ets                         # 用户资料模型（本地缓存）
+│   ├── DownloadTask.ets                        # 下载任务状态模型（PENDING/DOWNLOADING/COMPLETED/FAILED + 进度）
+│   └── PlaybackSession.ets                     # 播放会话模型（跨设备同步用）
+│
+├── database/                                   # 数据库层
+│   └── DatabaseHelper.ets                      # RelationalStore 初始化与表管理（建表、cloudSwitch注册、版本迁移）
+│
+├── service/                                    # 服务层 — 核心业务逻辑
+│   ├── AudioService.ets                        # AVPlayer 封装 — 播放/暂停/切歌/倍速/播放列表管理/播放历史上报/MediaSession
+│   ├── AudioCacheService.ets                   # 在线音频影子下载 — Range分块(256KB)/断点续传(.meta)/tmp→final原子重命名
+│   ├── CacheService.ets                        # 缓存目录统一管理 — covers/audio/lyrics 三层目录 + 清理/容量统计 + FNV哈希
+│   ├── ImageCacheService.ets                   # 封面图片下载缓存 — HTTP下载→磁盘落盘→CachedImage读取
+│   ├── LyricsCacheService.ets                  # 歌词文件缓存 — 本地.lrc 读写
+│   ├── MediaSessionService.ets                 # 后台播放会话 — AVSession创建/元数据更新/通知栏控制
+│   ├── NetworkService.ets                      # HTTP REST API 客户端 — 统一封装GET/POST/PUT/DELETE + JWT注入 + 响应解析
+│   ├── FileScanService.ets                     # 本地音频扫描 — 递归遍历预设目录 → 按扩展名过滤 → 写入song表(source=0)
+│   ├── DatabaseService.ets                     # 数据库CRUD封装 — Song/PlayHistory/Favorite 增删查 + 事务批量插入
+│   ├── AuthService.ets                         # 认证服务 — 华为账号静默登录/授权弹窗 + 邮箱注册登录 + Token持久化
+│   ├── DownloadService.ets                     # 用户主动下载管理 — 全量HTTP下载 → filesDir/downloads/ → 写入song表(source=2)
+│   ├── PlaybackStateService.ets                # 播放状态同步 — 定时上报当前设备状态到后端 / 拉取其他设备状态
+│   ├── SearchHistoryService.ets                # 搜索历史本地持久化
+│   └── SleepTimerService.ets                   # 睡眠定时器 — 倒计时后自动暂停播放
+│
+├── viewmodel/                                  # 视图模型层
+│   └── PlayerViewModel.ets                     # 播放器ViewModel — 封装AudioService状态 → UI可观测绑定
+│
+├── components/                                 # 可复用UI组件
+│   ├── BottomTabBar.ets                        # 底部导航栏 — 4个Tab（首页/搜索/笔记/我的）+ 图标 + 角标
+│   ├── CachedImage.ets                         # 网络图片缓存组件 — 优先本地磁盘 → 未命中自动下载 → 占位图兜底
+│   ├── DrawerPanel.ets                         # 左侧滑出抽屉 — 用户栏/VIP卡/活动横幅/功能列表3组/清理缓存/退出
+│   ├── FeatureCard.ets                         # 首页功能卡片 — 图标+标题+副标题+背景色 → 点击跳转歌单或触发动作
+│   ├── HomeTab.ets                             # 首页Tab内容 — 功能卡片区 + Swiper推荐歌曲 + 排行榜入口
+│   ├── LoginDialog.ets                         # @CustomDialog 华为账号授权弹窗
+│   ├── LyricsView.ets                          # 歌词同步展示组件 — LRC解析/Rolling滚动/当前行高亮
+│   ├── MiniPlayerBar.ets                       # 底部迷你播放条 — 模糊封面背景 + 5键金黑控制区（收藏/上下曲/暂停/歌词/队列）
+│   ├── PlayControlBar.ets                      # 播放页控制栏 — 进度条/播放/暂停/上下曲/倍速/定时
+│   ├── PlaylistDrawer.ets                      # 播放队列底部抽屉 — 当前播放列表/点击切歌/滑动删除
+│   ├── PlaylistItem.ets                        # 歌单条目行 — 封面+名称+N首 + ··· 更多按钮
+│   ├── PlaylistManageDrawer.ets                # 歌单管理底部抽屉 — 视图切换/创建/排序/恢复/导入
+│   ├── PlaylistSongItem.ets                    # 歌单内歌曲行 — 封面+歌名(含标签)+歌手-专辑 + 三点更多按钮 → SongActionSheet
+│   ├── ProfileTab.ets                          # 「我的」Tab — 暖棕渐变头部 + 内容标签(音乐/播客/笔记) + 歌单列表 + 创建歌单弹窗
+│   ├── RecommendSongItem.ets                   # 首页推荐歌曲行 — 封面+歌名+歌手 + 红心关注按钮
+│   ├── SearchBar.ets                           # 搜索栏组件 — 输入框+搜索图标+搜索历史
+│   ├── SearchTab.ets                           # 搜索Tab内容 — 搜索入口 + 热门搜索/搜索历史
+│   ├── SleepTimerDialog.ets                    # @CustomDialog 睡眠定时器（15/30/60/90分钟）
+│   ├── SongActionSheet.ets                     # 歌曲操作上拉抽屉 — 下载/下一首播放/收藏/取消收藏
+│   ├── SongCollectionHeader.ets                # 歌单/收藏/搜索结果 通用头部 — 模糊封面+标题/副标题+胶囊按钮+播放全部栏
+│   ├── SpeedDialog.ets                         # @CustomDialog 倍速选择（0.5x~2.0x）
+│   ├── TabNavBar.ets                           # 通用顶部导航栏 — ☰菜单 title 搜索 更多
+│   └── UserProfileHeader.ets                   # 暖棕渐变个人信息头部 — 头像+昵称+统计行(关注/粉丝/等级/时长)+功能按钮行
+│
+├── pages/                                      # 页面层 — Navigation 路由目标
+│   ├── Index.ets                               # 应用入口 — 检查登录状态 → 显示 LoginPage 或 MainPage
+│   ├── MainPage.ets                            # 主页面框架 — Navigation + Tabs(4页) + DrawerPanel + MiniPlayerBar + navDestinationBuilder路由表
+│   ├── PlayerPage.ets                          # 全屏播放页 — 模糊封面背景/进度条/歌词/控制栏/评论入口
+│   ├── PlaylistPage.ets                        # 歌单详情页 — 通用头部 + 歌曲列表 + 播放队列抽屉
+│   ├── FavoritesPage.ets                       # 我的收藏 — 通用头部 + 歌曲列表 + 长按取消收藏
+│   ├── HistoryPage.ets                         # 最近播放 — 通用头部 + 播放历史列表 + 分页加载
+│   ├── SearchPage.ets                          # 搜索页 — 歌曲/歌手/歌单/用户四Tab分页结果 + 一键关注
+│   ├── LocalMusicPage.ets                      # 本地音乐页 — 扫描到的歌曲 + 已下载 统一列表 + 播放/删除/重新扫描
+│   ├── CommentPage.ets                         # 评论页 — 目标信息头部(模糊封面+播放栏) + 精彩评论置顶 + 最新评论列表 + 底部输入栏
+│   ├── LevelPage.ets                           # 等级页 — 听歌时长阶梯等级展示
+│   ├── FollowingPage.ets                       # 我的关注 — 用户列表 + 取消关注按钮
+│   ├── FollowersPage.ets                       # 我的粉丝 — 用户列表 + 关注/取关按钮
+│   └── UserProfilePage.ets                     # 个人中心编辑 — 头像展示/昵称编辑/主题切换/退出登录
+│
+├── liyangability/                              # Ability 入口
+│   └── LiyangAbility.ets                       # 主Ability — AppConfig.init / DatabaseService.init / CacheService.init / AudioService.initMediaSession
+│
+└── liyangbackupability/                        # 备份恢复 Ability
+    └── LiyangBackupAbility.ets                 # 数据备份与恢复
 ```
 
 ---

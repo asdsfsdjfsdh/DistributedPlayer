@@ -148,10 +148,28 @@ export class NetworkService {
       const httpRequest = http.createHttp()
       const url = `${AppConfig.apiBaseUrl}${path}`
 
+      let extraData: string | Object | ArrayBuffer | undefined = undefined
+      if (body !== undefined && body !== null) {
+        const bodyObj: Record<string, string | number | boolean> = {}
+        const keys = Object.keys(body)
+        for (let i = 0; i < keys.length; i++) {
+          const k = keys[i]
+          const v = body[k]
+          if (v !== undefined && v !== null) {
+            if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+              bodyObj[k] = v
+            } else {
+              bodyObj[k] = String(v)
+            }
+          }
+        }
+        extraData = JSON.stringify(bodyObj)
+      }
+
       const options: http.HttpRequestOptions = {
         method: method,
         header: NetworkService.buildHeaders(),
-        extraData: body ? JSON.stringify(body) : undefined,
+        extraData: extraData,
         expectDataType: http.HttpDataType.STRING,
         connectTimeout: AppConfig.connectTimeout,
         readTimeout: AppConfig.readTimeout
